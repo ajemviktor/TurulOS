@@ -1,0 +1,70 @@
+# Alaprendszer és Live környezet
+live-boot
+live-config
+live-config-systemd
+systemd-sysv
+sudo
+locales
+keyboard-configuration
+console-setup
+
+# Hardver kompatibilitás (Celeron N3350, Intel HD 500, régebbi Wi-Fi/LAN)
+firmware-linux
+firmware-linux-nonfree
+firmware-iwlwifi
+firmware-realtek
+firmware-atheros
+intel-microcode
+xserver-xorg-video-intel
+mesa-vulkan-drivers
+va-driver-all
+
+# Asztali környezet (XFCE4 + LightDM)
+xfce4
+xfce4-goodies
+xfce4-whiskermenu-plugin
+lightdm
+lightdm-gtk-greeter
+xdg-user-dirs
+xdg-utils
+policykit-1-gnome
+gvfs
+gvfs-backends
+tumbler
+ffmpegthumbnailer
+
+# Megjelenés és témák
+arc-theme
+papirus-icon-theme
+fonts-noto
+fonts-noto-color-emoji
+plymouth
+plymouth-themes
+
+# Rendszereszközök és hálózat
+network-manager
+network-manager-gnome
+pulseaudio
+pavucontrol
+bluez
+blueman
+gparted
+fastfetch
+
+# Bővített felhasználói programok
+firefox-esr
+firefox-esr-l10n-hu
+libreoffice
+libreoffice-l10n-hu
+vlc
+gimp
+mousepad
+xfce4-terminal
+thunar-archive-plugin
+file-roller
+
+# TurulOS Elrendezés-váltó GUI függőségek
+python3
+python3-gi
+gir1.2-gtk-3.0
+librsvg2-bin

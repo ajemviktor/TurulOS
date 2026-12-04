@@ -1,0 +1,24 @@
+#!/bin/bash
+set -e
+
+# Live ISO boot menü (GRUB + ISOLINUX) TurulOS feliratok és háttér
+if [ -f "chroot/usr/share/backgrounds/turulos/turulos-grub.png" ]; then
+  mkdir -p binary/boot/grub
+  cp chroot/usr/share/backgrounds/turulos/turulos-grub.png binary/boot/grub/splash.png
+  if [ -d binary/isolinux ]; then
+    cp chroot/usr/share/backgrounds/turulos/turulos-grub.png binary/isolinux/splash.png
+  fi
+fi
+
+# GRUB menü feliratok testreszabása
+if [ -f binary/boot/grub/grub.cfg ]; then
+  sed -i 's/Debian GNU\/Linux/TurulOS/g' binary/boot/grub/grub.cfg
+  sed -i 's/Debian/TurulOS/g' binary/boot/grub/grub.cfg
+fi
+
+# ISOLINUX menü feliratok testreszabása
+for cfg in binary/isolinux/*.cfg; do
+  [ -f "$cfg" ] || continue
+  sed -i 's/Debian GNU\/Linux/TurulOS/g' "$cfg"
+  sed -i 's/Debian/TurulOS/g' "$cfg"
+done

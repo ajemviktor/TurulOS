@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=TurulOS Elrendezés
+Comment=Váltás a Turul Dokk és a Turul Klasszikus asztali elrendezés között
+Exec=/usr/local/bin/turulos-layout
+Icon=preferences-desktop-theme
+Terminal=false
+Categories=XFCE;GTK;Settings;DesktopSettings;X-XFCE-SettingsDialog;X-XFCE-PersonalSettings;
+OnlyShowIn=XFCE;

@@ -1,0 +1,55 @@
+#!/bin/bash
+set -e
+
+# 1. TurulOS háttérkép PNG renderelése SVG-ből (XFCE, LightDM és GRUB számára)
+BG_DIR="/usr/share/backgrounds/turulos"
+if [ -f "${BG_DIR}/turulos-wallpaper.svg" ]; then
+  rsvg-convert -w 1920 -h 1080 "${BG_DIR}/turulos-wallpaper.svg" -o "${BG_DIR}/turulos-wallpaper.png"
+  rsvg-convert -w 1024 -h 768 "${BG_DIR}/turulos-wallpaper.svg" -o "${BG_DIR}/turulos-grub.png"
+fi
+
+# 2. Rendszernév átírása TurulOS-re (/etc/os-release, /etc/issue, hostname)
+cat << 'EOF' > /etc/os-release
+PRETTY_NAME="TurulOS 1.0 (Trixie)"
+NAME="TurulOS"
+VERSION_ID="1.0"
+VERSION="1.0 (Trixie)"
+VERSION_CODENAME=trixie
+ID=turulos
+ID_LIKE=debian
+HOME_URL="https://github.com/turulos"
+EOF
+
+echo "turulos" > /etc/hostname
+sed -i 's/127.0.1.1.*/127.0.1.1\tturulos/' /etc/hosts || true
+
+cat << 'EOF' > /etc/issue
+TurulOS 1.0 \n \l
+
+EOF
+
+# 3. Magyar nyelv és billentyűzet alapértelmezetté tétele
+sed -i 's/^# *hu_HU.UTF-8 UTF-8/hu_HU.UTF-8 UTF-8/' /etc/locale.gen
+locale-gen hu_HU.UTF-8
+update-locale LANG=hu_HU.UTF-8 LC_ALL=hu_HU.UTF-8
+
+cat << 'EOF' > /etc/default/keyboard
+XKBMODEL="pc105"
+XKBLAYOUT="hu"
+XKBVARIANT=""
+XKBOPTIONS=""
+BACKSPACE="guess"
+EOF
+
+# 4. GRUB alapértelmezett megjelenés
+if [ -d /etc/default/grub.d ]; then
+  cat << 'EOF' > /etc/default/grub.d/90-turulos.cfg
+GRUB_DISTRIBUTOR="TurulOS"
+EOF
+fi
+
+# 5. Alapértelmezett asztali elrendezés (Turul Dokk)
+mkdir -p /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml
+cp /usr/share/turulos/layouts/dokk/xfce4-panel.xml \
+   /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml
+echo "dokk" > /etc/skel/.config/turulos-layout
