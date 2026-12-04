@@ -27,7 +27,6 @@ lightdm
 lightdm-gtk-greeter
 xdg-user-dirs
 xdg-utils
-policykit-1-gnome
 gvfs
 gvfs-backends
 tumbler
