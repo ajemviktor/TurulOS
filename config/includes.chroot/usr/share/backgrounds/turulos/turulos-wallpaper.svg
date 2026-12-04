@@ -1,27 +1,59 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
   <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0b1021"/>
-      <stop offset="50%" stop-color="#152238"/>
-      <stop offset="100%" stop-color="#1f3a52"/>
+    <linearGradient id="sky" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#060916"/>
+      <stop offset="45%" stop-color="#0f1b3d"/>
+      <stop offset="100%" stop-color="#091d2c"/>
     </linearGradient>
-    <radialGradient id="glow" cx="50%" cy="46%" r="42%">
-      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.18"/>
-      <stop offset="100%" stop-color="#0b1021" stop-opacity="0"/>
+    <radialGradient id="aurora1" cx="25%" cy="30%" r="55%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.34"/>
+      <stop offset="50%" stop-color="#2563eb" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#060916" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="wing" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#7dd3fc"/>
-      <stop offset="100%" stop-color="#0284c7"/>
+    <radialGradient id="aurora2" cx="76%" cy="68%" r="50%">
+      <stop offset="0%" stop-color="#a855f7" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#ec4899" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#060916" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="aurora3" cx="52%" cy="46%" r="36%">
+      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#060916" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="wave1" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.22"/>
+      <stop offset="50%" stop-color="#6366f1" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#ec4899" stop-opacity="0.18"/>
+    </linearGradient>
+    <linearGradient id="wave2" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#14b8a6" stop-opacity="0.18"/>
+      <stop offset="50%" stop-color="#38bdf8" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0.16"/>
+    </linearGradient>
+    <linearGradient id="crest" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e0f2fe"/>
+      <stop offset="55%" stop-color="#7dd3fc"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
     </linearGradient>
   </defs>
-  <rect width="1920" height="1080" fill="url(#bg)"/>
-  <rect width="1920" height="1080" fill="url(#glow)"/>
-  <!-- Minimalist geometric Turul emblem -->
-  <g transform="translate(960, 480)" fill="none" stroke="url(#wing)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
-    <polygon points="0,-130 34,-45 190,-95 95,-10 155,40 38,25 0,135 -38,25 -155,40 -95,-10 -190,-95 -34,-45" fill="#38bdf8" fill-opacity="0.08"/>
-    <polyline points="-190,-95 -34,-45 0,-130 34,-45 190,-95"/>
-    <polyline points="-95,-10 -155,40 -38,25 0,135 38,25 155,40 95,-10"/>
-    <circle cx="0" cy="-15" r="14" fill="#38bdf8" fill-opacity="0.25"/>
+
+  <rect width="1920" height="1080" fill="url(#sky)"/>
+  <rect width="1920" height="1080" fill="url(#aurora1)"/>
+  <rect width="1920" height="1080" fill="url(#aurora2)"/>
+  <rect width="1920" height="1080" fill="url(#aurora3)"/>
+
+  <!-- Apple-inspired layered silk waves -->
+  <path d="M0,740 C360,540 720,920 1120,660 C1480,430 1720,620 1920,480 L1920,1080 L0,1080 Z" fill="url(#wave1)"/>
+  <path d="M0,840 C420,650 860,960 1280,740 C1580,580 1780,730 1920,640 L1920,1080 L0,1080 Z" fill="url(#wave2)"/>
+  <path d="M0,420 C440,260 880,520 1340,310 C1620,185 1800,260 1920,210" fill="none" stroke="#7dd3fc" stroke-opacity="0.12" stroke-width="2"/>
+
+  <!-- Subtle frosted glass emblem -->
+  <g transform="translate(960, 485)">
+    <circle cx="0" cy="0" r="165" fill="#ffffff" fill-opacity="0.035" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1.5"/>
+    <g fill="none" stroke="url(#crest)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="0,-105 28,-36 155,-76 76,-8 124,34 32,20 0,108 -32,20 -124,34 -76,-8 -155,-76 -28,-36" fill="#38bdf8" fill-opacity="0.10"/>
+      <polyline points="-155,-76 -28,-36 0,-105 28,-36 155,-76"/>
+      <polyline points="-76,-8 -124,34 -32,20 0,108 32,20 124,34 76,-8"/>
+      <circle cx="0" cy="-12" r="10" fill="#e0f2fe" fill-opacity="0.35"/>
+    </g>
   </g>
-  <text x="960" y="695" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="44" font-weight="600" letter-spacing="10" fill="#e2e8f0" opacity="0.88">TURULOS</text>
 </svg>

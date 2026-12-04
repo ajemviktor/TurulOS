@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=TurulOS Dokk
+Exec=/usr/local/bin/turulos-plank-start
+Hidden=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+OnlyShowIn=XFCE;

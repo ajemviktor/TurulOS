@@ -6,6 +6,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: write
+
 jobs:
   build-iso:
     runs-on: ubuntu-latest
@@ -37,3 +40,21 @@ jobs:
           name: TurulOS-trixie-amd64-iso
           path: TurulOS-*.iso
           retention-days: 14
+
+      - name: Publish ISO to GitHub Release (if under 2 GiB)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ISO_FILE=$(ls -1 TurulOS-*.iso | head -n1)
+          SIZE=$(stat -c%s "$ISO_FILE")
+          echo "ISO méret: $SIZE bájt"
+          if [ "$SIZE" -lt 2147483648 ]; then
+            gh release delete latest --yes || true
+            git tag -f latest
+            git push -f origin latest
+            gh release create latest "$ISO_FILE" \
+              --title "TurulOS Live ISO (legfrissebb)" \
+              --notes "Automatikus Debian 13 (Trixie) alapú TurulOS Live ISO build (Apple-ihletésű lekerekített dizájn + Elrendezés-váltó)."
+          else
+            echo "Figyelem: Az ISO nagyobb mint 2 GiB, csak Actions Artifactként érhető el."
+          fi

@@ -8,7 +8,96 @@ if [ -f "${BG_DIR}/turulos-wallpaper.svg" ]; then
   rsvg-convert -w 1024 -h 768 "${BG_DIR}/turulos-wallpaper.svg" -o "${BG_DIR}/turulos-grub.png"
 fi
 
-# 2. Rendszernév átírása TurulOS-re (/etc/os-release, /etc/issue, hostname)
+# TurulOS ikon renderelése a felső menüsávhoz
+if [ -f "/usr/share/icons/hicolor/scalable/apps/turulos-logo.svg" ]; then
+  mkdir -p /usr/share/icons/hicolor/24x24/apps /usr/share/icons/hicolor/48x48/apps
+  rsvg-convert -w 24 -h 24 /usr/share/icons/hicolor/scalable/apps/turulos-logo.svg -o /usr/share/icons/hicolor/24x24/apps/turulos-logo.png
+  rsvg-convert -w 48 -h 48 /usr/share/icons/hicolor/scalable/apps/turulos-logo.svg -o /usr/share/icons/hicolor/48x48/apps/turulos-logo.png
+  gtk-update-icon-cache -f /usr/share/icons/hicolor || true
+fi
+
+# 2. LightDM üveghatású lekerekített CSS hozzáadása az Orchis-Dark témához
+if [ -f /etc/lightdm/lightdm-gtk-greeter.css ] && [ -f /usr/share/themes/Orchis-Dark/gtk-3.0/gtk.css ]; then
+  cat /etc/lightdm/lightdm-gtk-greeter.css >> /usr/share/themes/Orchis-Dark/gtk-3.0/gtk.css
+fi
+
+# 3. Turul-Apple-Dark XFWM4 lekerekített ablakkeret + közlekedésilámpa-gombok generálása
+XFWM_DIR="/usr/share/themes/Turul-Apple-Dark/xfwm4"
+mkdir -p "${XFWM_DIR}"
+
+cat << 'EOF' > "${XFWM_DIR}/themerc"
+active_text_color=#f1f5f9
+inactive_text_color=#64748b
+button_offset=8
+button_spacing=4
+full_width_title=true
+maximized_offset=0
+shadow_delta_height=2
+shadow_delta_width=0
+shadow_delta_x=0
+shadow_delta_y=-3
+shadow_opacity=50
+show_app_icon=false
+title_alignment=center
+title_horizontal_offset=0
+title_vertical_offset_active=0
+title_vertical_offset_inactive=0
+EOF
+
+render_svg() {
+  local out="$1"
+  local w="$2"
+  local h="$3"
+  local svg="$4"
+  printf '%s' "$svg" | rsvg-convert -w "$w" -h "$h" -o "${XFWM_DIR}/${out}"
+}
+
+# Címsorok (28px magas)
+for i in 1 2 3 4 5; do
+  render_svg "title-${i}-active.png" 4 28 '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="28"><rect width="4" height="28" fill="#1b1e2b"/><rect width="4" height="1" fill="#ffffff" fill-opacity="0.10"/></svg>'
+  render_svg "title-${i}-inactive.png" 4 28 '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="28"><rect width="4" height="28" fill="#151722"/><rect width="4" height="1" fill="#ffffff" fill-opacity="0.06"/></svg>'
+done
+
+# Lekerekített felső sarkok (12x28)
+render_svg "top-left-active.png" 12 28 '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="28"><path d="M12,0 H12 A12,12 0 0 0 0,12 V28 H12 Z" fill="#1b1e2b"/><path d="M0.5,12 A11.5,11.5 0 0 1 12,0.5" fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1"/></svg>'
+render_svg "top-right-active.png" 12 28 '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="28"><path d="M0,0 A12,12 0 0 1 12,12 V28 H0 Z" fill="#1b1e2b"/><path d="M0,0.5 A11.5,11.5 0 0 1 11.5,12" fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1"/></svg>'
+render_svg "top-left-inactive.png" 12 28 '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="28"><path d="M12,0 H12 A12,12 0 0 0 0,12 V28 H12 Z" fill="#151722"/><path d="M0.5,12 A11.5,11.5 0 0 1 12,0.5" fill="none" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1"/></svg>'
+render_svg "top-right-inactive.png" 12 28 '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="28"><path d="M0,0 A12,12 0 0 1 12,12 V28 H0 Z" fill="#151722"/><path d="M0,0.5 A11.5,11.5 0 0 1 11.5,12" fill="none" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1"/></svg>'
+
+# Vékony oldalsó és alsó keretek
+render_svg "left-active.png" 1 8 '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="8"><rect width="1" height="8" fill="#2e3346"/></svg>'
+render_svg "right-active.png" 1 8 '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="8"><rect width="1" height="8" fill="#2e3346"/></svg>'
+render_svg "bottom-active.png" 8 1 '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="1"><rect width="8" height="1" fill="#2e3346"/></svg>'
+render_svg "bottom-left-active.png" 4 4 '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#1b1e2b"/></svg>'
+render_svg "bottom-right-active.png" 4 4 '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#1b1e2b"/></svg>'
+
+render_svg "left-inactive.png" 1 8 '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="8"><rect width="1" height="8" fill="#232736"/></svg>'
+render_svg "right-inactive.png" 1 8 '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="8"><rect width="1" height="8" fill="#232736"/></svg>'
+render_svg "bottom-inactive.png" 8 1 '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="1"><rect width="8" height="1" fill="#232736"/></svg>'
+render_svg "bottom-left-inactive.png" 4 4 '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#151722"/></svg>'
+render_svg "bottom-right-inactive.png" 4 4 '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#151722"/></svg>'
+
+# Apple-stílusú gombok (20x28)
+make_btn() {
+  local name="$1"
+  local color="$2"
+  local glyph="$3"
+  local bg_active="#1b1e2b"
+  local bg_inact="#151722"
+
+  render_svg "${name}-active.png" 20 28 "<svg xmlns='http://www.w3.org/2000/svg' width='20' height='28'><rect width='20' height='28' fill='${bg_active}'/><rect width='20' height='1' fill='#ffffff' fill-opacity='0.10'/><circle cx='10' cy='14' r='6.5' fill='${color}'/></svg>"
+  render_svg "${name}-prelight.png" 20 28 "<svg xmlns='http://www.w3.org/2000/svg' width='20' height='28'><rect width='20' height='28' fill='${bg_active}'/><rect width='20' height='1' fill='#ffffff' fill-opacity='0.10'/><circle cx='10' cy='14' r='6.5' fill='${color}'/>${glyph}</svg>"
+  render_svg "${name}-pressed.png" 20 28 "<svg xmlns='http://www.w3.org/2000/svg' width='20' height='28'><rect width='20' height='28' fill='${bg_active}'/><rect width='20' height='1' fill='#ffffff' fill-opacity='0.10'/><circle cx='10' cy='14' r='6.5' fill='${color}' fill-opacity='0.75'/>${glyph}</svg>"
+  render_svg "${name}-inactive.png" 20 28 "<svg xmlns='http://www.w3.org/2000/svg' width='20' height='28'><rect width='20' height='28' fill='${bg_inact}'/><rect width='20' height='1' fill='#ffffff' fill-opacity='0.06'/><circle cx='10' cy='14' r='6.5' fill='#3f4454'/></svg>"
+}
+
+make_btn "close" "#ff5f57" "<path d='M7.5,11.5 L12.5,16.5 M12.5,11.5 L7.5,16.5' stroke='#4c0002' stroke-width='1.5' stroke-linecap='round'/>"
+make_btn "hide" "#febc2e" "<path d='M7,14 H13' stroke='#5a3e00' stroke-width='1.5' stroke-linecap='round'/>"
+make_btn "maximize" "#28c840" "<path d='M7.5,14 H12.5 M10,11.5 V16.5' stroke='#004d0c' stroke-width='1.5' stroke-linecap='round'/>"
+make_btn "maximize-toggled" "#28c840" "<path d='M7.5,14 H12.5 M10,11.5 V16.5' stroke='#004d0c' stroke-width='1.5' stroke-linecap='round'/>"
+make_btn "menu" "#64748b" "<circle cx='10' cy='14' r='2' fill='#e2e8f0'/>"
+
+# 4. Rendszernév átírása TurulOS-re (/etc/os-release, /etc/issue, hostname)
 cat << 'EOF' > /etc/os-release
 PRETTY_NAME="TurulOS 1.0 (Trixie)"
 NAME="TurulOS"
@@ -17,7 +106,7 @@ VERSION="1.0 (Trixie)"
 VERSION_CODENAME=trixie
 ID=turulos
 ID_LIKE=debian
-HOME_URL="https://github.com/turulos"
+HOME_URL="https://github.com/ajemviktor/TurulOS"
 EOF
 
 echo "turulos" > /etc/hostname
@@ -28,7 +117,7 @@ TurulOS 1.0 \n \l
 
 EOF
 
-# 3. Magyar nyelv és billentyűzet alapértelmezetté tétele
+# 5. Magyar nyelv és billentyűzet alapértelmezetté tétele
 sed -i 's/^# *hu_HU.UTF-8 UTF-8/hu_HU.UTF-8 UTF-8/' /etc/locale.gen
 locale-gen hu_HU.UTF-8
 update-locale LANG=hu_HU.UTF-8 LC_ALL=hu_HU.UTF-8
@@ -41,14 +130,19 @@ XKBOPTIONS=""
 BACKSPACE="guess"
 EOF
 
-# 4. GRUB alapértelmezett megjelenés
+# 6. GRUB alapértelmezett megjelenés
 if [ -d /etc/default/grub.d ]; then
   cat << 'EOF' > /etc/default/grub.d/90-turulos.cfg
 GRUB_DISTRIBUTOR="TurulOS"
 EOF
 fi
 
-# 5. Alapértelmezett asztali elrendezés (Turul Dokk)
+# 7. AppMenu (Global Menu) GTK modul engedélyezése
+if ! grep -q "GTK_MODULES" /etc/environment 2>/dev/null; then
+  echo 'GTK_MODULES="appmenu-gtk-module"' >> /etc/environment
+fi
+
+# 8. Alapértelmezett asztali elrendezés (Turul Dokk)
 mkdir -p /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml
 cp /usr/share/turulos/layouts/dokk/xfce4-panel.xml \
    /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml

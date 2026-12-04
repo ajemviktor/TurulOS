@@ -1,0 +1,94 @@
+/* TurulOS Apple-ihletésű lekerekített GTK3 stílus */
+
+/* Felső/alsó XFCE panel áttetsző sötét üveghatás */
+.xfce4-panel {
+  background-color: rgba(18, 20, 30, 0.78);
+  color: #f1f5f9;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.xfce4-panel button {
+  border-radius: 8px;
+  margin: 2px 2px;
+  padding: 2px 7px;
+  transition: background-color 150ms ease;
+}
+
+.xfce4-panel button:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+.xfce4-panel button:checked {
+  background-color: rgba(56, 189, 248, 0.22);
+  color: #ffffff;
+}
+
+/* Whisker menü lekerekített kártya */
+#whiskermenu-window {
+  background-color: rgba(20, 24, 36, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 16px;
+}
+
+#whiskermenu-window entry {
+  border-radius: 999px;
+  padding: 6px 12px;
+}
+
+#whiskermenu-window button {
+  border-radius: 10px;
+}
+
+/* Menük és felugró ablakok lekerekítése */
+menu,
+.menu,
+.context-menu,
+popover,
+popover.background {
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+menu menuitem,
+.menu menuitem {
+  border-radius: 8px;
+  margin: 2px 4px;
+}
+
+/* GTK3 CSD fejlécsáv és Apple-stílusú ablakgombok */
+headerbar {
+  border-top-left-radius: 12px;
+  border-top-right-radius: 12px;
+}
+
+headerbar button.titlebutton.close,
+headerbar button.titlebutton.minimize,
+headerbar button.titlebutton.maximize {
+  min-width: 14px;
+  min-height: 14px;
+  padding: 0;
+  margin: 0 4px;
+  border-radius: 999px;
+  color: transparent;
+}
+
+headerbar button.titlebutton.close {
+  background-color: #ff5f57;
+}
+headerbar button.titlebutton.close:hover {
+  color: #4c0002;
+}
+
+headerbar button.titlebutton.minimize {
+  background-color: #febc2e;
+}
+headerbar button.titlebutton.minimize:hover {
+  color: #5a3e00;
+}
+
+headerbar button.titlebutton.maximize {
+  background-color: #28c840;
+}
+headerbar button.titlebutton.maximize:hover {
+  color: #004d0c;
+}

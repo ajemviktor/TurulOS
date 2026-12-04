@@ -32,11 +32,19 @@ gvfs-backends
 tumbler
 ffmpegthumbnailer
 
-# Megjelenés és témák
-arc-theme
+# Megjelenés és témák (Apple-stílusú lekerekített dizájn)
+orchis-gtk-theme
 papirus-icon-theme
+bibata-cursor-theme
+fonts-inter
 fonts-noto
 fonts-noto-color-emoji
+plank
+picom
+xfce4-appmenu-plugin
+vala-panel-appmenu
+appmenu-gtk2-module
+appmenu-gtk3-module
 plymouth
 plymouth-themes
 

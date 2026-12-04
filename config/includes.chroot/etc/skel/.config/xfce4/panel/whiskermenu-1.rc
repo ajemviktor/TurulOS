@@ -1,0 +1,14 @@
+button-icon=turulos-logo
+button-single-row=false
+show-button-title=false
+show-button-icon=true
+position-categories-alternate=true
+position-search-alternate=true
+position-commands-alternate=true
+view-mode=2
+launcher-icon-size=3
+category-icon-size=1
+menu-width=460
+menu-height=520
+menu-opacity=95
+favorites=firefox-esr.desktop,thunar.desktop,xfce4-terminal.desktop,turulos-layout.desktop,xfce-settings-manager.desktop
