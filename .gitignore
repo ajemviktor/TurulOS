@@ -2,7 +2,7 @@
 binary/
 cache/
 chroot/
-local/
+/local/
 *.iso
 *.log
 *.tar*
