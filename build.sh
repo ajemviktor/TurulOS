@@ -24,7 +24,6 @@ lb config \
   --archive-areas "main contrib non-free non-free-firmware" \
   --binary-images iso-hybrid \
   --bootappend-live "boot=live components locales=hu_HU.UTF-8 keyboard-layouts=hu quiet splash" \
-  --bootloaders "syslinux,grub-efi" \
   --debian-installer none \
   --iso-application "TurulOS Live" \
   --iso-publisher "TurulOS" \
