@@ -29,7 +29,7 @@ jobs:
             dosfstools
 
       - name: Build TurulOS ISO
-        run: sudo ./build.sh
+        run: sudo bash build.sh
 
       - name: Upload ISO artifact
         uses: actions/upload-artifact@v4

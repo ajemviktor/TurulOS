@@ -34,7 +34,7 @@ lb config \
   --linux-flavours amd64
 
 echo "==> Jogosultságok beállítása a hookokhoz és szkriptekhez..."
-chmod +x config/hooks/live/*.hook.chroot 2>/dev/null || true
+chmod +x config/hooks/live/*.hook.* 2>/dev/null || true
 chmod +x config/includes.chroot/usr/local/bin/* 2>/dev/null || true
 
 echo "==> ISO build indítása..."
