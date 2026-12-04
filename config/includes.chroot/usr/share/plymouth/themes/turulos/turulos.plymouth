@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=TurulOS
+Description=TurulOS egyedi Apple-stílusú boot képernyő
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/turulos
+ScriptFile=/usr/share/plymouth/themes/turulos/turulos.script

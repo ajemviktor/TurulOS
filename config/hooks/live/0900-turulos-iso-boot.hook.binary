@@ -1,19 +1,34 @@
 #!/bin/bash
 set -e
 
-# Live ISO boot menü (GRUB + ISOLINUX) TurulOS feliratok és háttér
+# Live ISO boot menü (GRUB + ISOLINUX) TurulOS egyedi téma és háttér
+THEME_DIR="binary/boot/grub/themes/turulos"
+mkdir -p "${THEME_DIR}"
+
+if [ -f "chroot/usr/share/grub/themes/turulos/theme.txt" ]; then
+  cp chroot/usr/share/grub/themes/turulos/theme.txt "${THEME_DIR}/theme.txt"
+fi
+
 if [ -f "chroot/usr/share/backgrounds/turulos/turulos-grub.png" ]; then
-  mkdir -p binary/boot/grub
   cp chroot/usr/share/backgrounds/turulos/turulos-grub.png binary/boot/grub/splash.png
+  cp chroot/usr/share/backgrounds/turulos/turulos-grub.png "${THEME_DIR}/splash.png"
   if [ -d binary/isolinux ]; then
     cp chroot/usr/share/backgrounds/turulos/turulos-grub.png binary/isolinux/splash.png
   fi
 fi
 
-# GRUB menü feliratok testreszabása
+# GRUB kijelölősáv lekerekített elemei (rsvg-convert chroot-ból vagy binary-ból)
+if [ -d "chroot/usr/share/grub/themes/turulos" ]; then
+  cp -f chroot/usr/share/grub/themes/turulos/*.png "${THEME_DIR}/" 2>/dev/null || true
+fi
+
+# GRUB menü feliratok és téma aktiválása
 if [ -f binary/boot/grub/grub.cfg ]; then
   sed -i 's/Debian GNU\/Linux/TurulOS/g' binary/boot/grub/grub.cfg
   sed -i 's/Debian/TurulOS/g' binary/boot/grub/grub.cfg
+  if ! grep -q "themes/turulos/theme.txt" binary/boot/grub/grub.cfg; then
+    sed -i '1i insmod png\ninsmod gfxterm\nset theme=/boot/grub/themes/turulos/theme.txt' binary/boot/grub/grub.cfg
+  fi
 fi
 
 # ISOLINUX menü feliratok testreszabása

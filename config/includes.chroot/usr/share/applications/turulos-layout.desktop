@@ -1,8 +1,8 @@
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=TurulOS Elrendezés
-Comment=Váltás a Turul Dokk és a Turul Klasszikus asztali elrendezés között
+Name=TurulOS Megjelenés és Elrendezés
+Comment=Elrendezés, tálca- és dokkméretek, lekerekítés és háttérképek testreszabása
 Exec=/usr/local/bin/turulos-layout
 Icon=preferences-desktop-theme
 Terminal=false

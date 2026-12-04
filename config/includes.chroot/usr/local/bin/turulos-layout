@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
+import glob
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -8,12 +10,14 @@ import time
 import gi
 
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gdk, Gtk
+from gi.repository import Gdk, GdkPixbuf, Gtk
 
 LAYOUTS_DIR = "/usr/share/turulos/layouts"
+BG_DIR = "/usr/share/backgrounds/turulos"
 XFCONF_DIR = os.path.expanduser("~/.config/xfce4/xfconf/xfce-perchannel-xml")
 AUTOSTART_DIR = os.path.expanduser("~/.config/autostart")
 PLANK_AUTOSTART = os.path.join(AUTOSTART_DIR, "plank.desktop")
+PICOM_CONF = os.path.expanduser("~/.config/picom/picom.conf")
 STATE_FILE = os.path.expanduser("~/.config/turulos-layout")
 
 LAYOUTS = {
@@ -35,18 +39,35 @@ LAYOUTS = {
     },
 }
 
+WALLPAPER_NAMES = {
+    "turulos-aurora.png": "Turul Aurora (Alapértelmezett)",
+    "turulos-peaks.png": "Alkonyi Csúcsok",
+    "turulos-obsidian.png": "Obszidián Hullám",
+    "turulos-silk-light.png": "Fényes Selyem",
+    "turulos-classic.png": "Turul Klasszikus Vektor",
+}
+
 APP_CSS = b"""
 .turul-card {
   border-radius: 14px;
   padding: 12px 14px;
-  border: 1px solid rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.11);
   background-color: rgba(255, 255, 255, 0.04);
 }
 .turul-pill {
   border-radius: 999px;
   padding: 6px 18px;
 }
+.turul-thumb {
+  border-radius: 10px;
+  padding: 6px;
+}
 """
+
+
+def run_out(cmd):
+    res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    return res.stdout.strip()
 
 
 def get_current_layout() -> str:
@@ -56,6 +77,62 @@ def get_current_layout() -> str:
             if val in LAYOUTS:
                 return val
     return "dokk"
+
+
+def get_plank_int(key: str, default: int) -> int:
+    out = run_out(
+        ["gsettings", "get", "net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/", key]
+    )
+    try:
+        return int(out)
+    except ValueError:
+        return default
+
+
+def get_plank_str(key: str, default: str) -> str:
+    out = run_out(
+        ["gsettings", "get", "net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/", key]
+    )
+    return out.strip("'\"") if out else default
+
+
+def get_xfconf_int(channel: str, prop: str, default: int) -> int:
+    out = run_out(["xfconf-query", "-c", channel, "-p", prop])
+    try:
+        return int(out)
+    except ValueError:
+        return default
+
+
+def get_xfconf_bool(channel: str, prop: str, default: bool) -> bool:
+    out = run_out(["xfconf-query", "-c", channel, "-p", prop]).lower()
+    if out == "true":
+        return True
+    if out == "false":
+        return False
+    return default
+
+
+def get_corner_radius() -> int:
+    if os.path.isfile(PICOM_CONF):
+        with open(PICOM_CONF, "r", encoding="utf-8") as f:
+            m = re.search(r"^\s*corner-radius\s*=\s*(\d+)\s*;", f.read(), re.MULTILINE)
+            if m:
+                return int(m.group(1))
+    return 12
+
+
+def get_font_size() -> int:
+    out = run_out(["xfconf-query", "-c", "xsettings", "-p", "/Gtk/FontName"])
+    m = re.search(r"(\d+)\s*$", out)
+    return int(m.group(1)) if m else 10
+
+
+def get_current_wallpaper() -> str:
+    out = run_out(["xfconf-query", "-c", "xfce4-desktop", "-p", "/backdrop/screen0/monitor0/workspace0/last-image"])
+    if out:
+        return out
+    return os.path.join(BG_DIR, "turulos-aurora.png")
 
 
 def set_plank_autostart(enabled: bool) -> None:
@@ -91,90 +168,122 @@ def apply_layout(layout_id: str) -> None:
     shutil.copy2(src_xml, dst_xml)
 
     subprocess.run(
-        [
-            "xfconf-query",
-            "-c",
-            "xfwm4",
-            "-p",
-            "/general/button_layout",
-            "-n",
-            "-t",
-            "string",
-            "-s",
-            cfg["button_layout"],
-        ],
+        ["xfconf-query", "-c", "xfwm4", "-p", "/general/button_layout", "-n", "-t", "string", "-s", cfg["button_layout"]],
         check=False,
     )
     subprocess.run(
-        [
-            "xfconf-query",
-            "-c",
-            "xsettings",
-            "-p",
-            "/Gtk/DecorationLayout",
-            "-n",
-            "-t",
-            "string",
-            "-s",
-            cfg["gtk_layout"],
-        ],
+        ["xfconf-query", "-c", "xsettings", "-p", "/Gtk/DecorationLayout", "-n", "-t", "string", "-s", cfg["gtk_layout"]],
         check=False,
     )
 
     set_plank_autostart(cfg["use_plank"])
     if cfg["use_plank"]:
-        is_running = (
-            subprocess.run(["pgrep", "-x", "plank"], stdout=subprocess.DEVNULL).returncode
-            == 0
-        )
-        if not is_running:
-            subprocess.Popen(
-                ["/usr/local/bin/turulos-plank-start"],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                start_new_session=True,
-            )
+        if subprocess.run(["pgrep", "-x", "plank"], stdout=subprocess.DEVNULL).returncode != 0:
+            subprocess.Popen(["/usr/local/bin/turulos-plank-start"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     else:
         subprocess.run(["pkill", "-x", "plank"], check=False)
 
-    subprocess.Popen(
-        ["xfce4-panel"],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        start_new_session=True,
-    )
+    subprocess.Popen(["xfce4-panel"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
     with open(STATE_FILE, "w", encoding="utf-8") as f:
         f.write(layout_id)
 
 
+def apply_sizes(
+    layout_id: str,
+    dock_or_taskbar_size: int,
+    topbar_size: int,
+    zoom_pct: int,
+    autohide: bool,
+    unlock_panels: bool,
+    corner_radius: int,
+    font_size: int,
+) -> None:
+    # Panel méret és zárolás
+    panel_size = topbar_size if layout_id == "dokk" else dock_or_taskbar_size
+    subprocess.run(
+        ["xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-1/size", "-n", "-t", "int", "-s", str(panel_size)],
+        check=False,
+    )
+    subprocess.run(
+        ["xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-1/position-locked", "-n", "-t", "bool", "-s", "false" if unlock_panels else "true"],
+        check=False,
+    )
+
+    # Plank dokk méret, zoom és elrejtés
+    plank_path = "net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/"
+    subprocess.run(["gsettings", "set", plank_path, "icon-size", str(dock_or_taskbar_size)], check=False)
+    subprocess.run(["gsettings", "set", plank_path, "zoom-enabled", "true" if zoom_pct > 100 else "false"], check=False)
+    subprocess.run(["gsettings", "set", plank_path, "zoom-percent", str(zoom_pct)], check=False)
+    subprocess.run(["gsettings", "set", plank_path, "hide-mode", "intelligent" if autohide else "none"], check=False)
+
+    # Betűméret
+    subprocess.run(
+        ["xfconf-query", "-c", "xsettings", "-p", "/Gtk/FontName", "-n", "-t", "string", "-s", f"Inter {font_size}"],
+        check=False,
+    )
+    subprocess.run(
+        ["xfconf-query", "-c", "xfwm4", "-p", "/general/title_font", "-n", "-t", "string", "-s", f"Inter Semi-Bold {font_size}"],
+        check=False,
+    )
+
+    # Picom lekerekítés
+    if os.path.isfile(PICOM_CONF):
+        with open(PICOM_CONF, "r", encoding="utf-8") as f:
+            txt = f.read()
+        new_txt, n = re.subn(r"^\s*corner-radius\s*=\s*\d+\s*;", f"corner-radius = {corner_radius};", txt, flags=re.MULTILINE)
+        if n == 0:
+            new_txt = f"corner-radius = {corner_radius};\n" + txt
+        with open(PICOM_CONF, "w", encoding="utf-8") as f:
+            f.write(new_txt)
+        subprocess.run(["pkill", "-x", "picom"], check=False)
+        time.sleep(0.15)
+        subprocess.Popen(["picom", "-b"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def apply_wallpaper(img_path: str) -> None:
+    if not os.path.isfile(img_path):
+        return
+    props = run_out(["xfconf-query", "-c", "xfce4-desktop", "-l"]).splitlines()
+    updated = False
+    for p in props:
+        if p.endswith("/last-image"):
+            subprocess.run(["xfconf-query", "-c", "xfce4-desktop", "-p", p, "-s", img_path], check=False)
+            updated = True
+    if not updated:
+        subprocess.run(
+            ["xfconf-query", "-c", "xfce4-desktop", "-p", "/backdrop/screen0/monitor0/workspace0/last-image", "-n", "-t", "string", "-s", img_path],
+            check=False,
+        )
+
+
 class LayoutWindow(Gtk.Window):
     def __init__(self):
-        super().__init__(title="TurulOS Elrendezés")
-        self.set_default_size(500, 310)
-        self.set_border_width(20)
+        super().__init__(title="TurulOS Megjelenés és Elrendezés")
+        self.set_default_size(620, 480)
+        self.set_border_width(16)
         self.set_position(Gtk.WindowPosition.CENTER)
 
         provider = Gtk.CssProvider()
         provider.load_from_data(APP_CSS)
         Gtk.StyleContext.add_provider_for_screen(
-            Gdk.Screen.get_default(),
-            provider,
-            Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
+            Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
         )
 
-        vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
-        self.add(vbox)
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        self.add(root)
 
-        header = Gtk.Label()
-        header.set_markup("<span size='large' weight='bold'>Asztali elrendezés</span>")
-        header.set_xalign(0.0)
-        vbox.pack_start(header, False, False, 0)
+        notebook = Gtk.Notebook()
+        root.pack_start(notebook, True, True, 0)
 
-        current = get_current_layout()
+        # --- 1. Fül: Elrendezés ---
+        tab1 = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        tab1.set_border_width(14)
+        notebook.append_page(tab1, Gtk.Label(label="Elrendezés"))
+
+        self.current_layout = get_current_layout()
         self.radios = {}
         first_radio = None
-
         for key, info in LAYOUTS.items():
             card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
             card.get_style_context().add_class("turul-card")
@@ -184,7 +293,7 @@ class LayoutWindow(Gtk.Window):
             )
             if first_radio is None:
                 first_radio = radio
-            if key == current:
+            if key == self.current_layout:
                 radio.set_active(True)
             self.radios[key] = radio
 
@@ -196,11 +305,99 @@ class LayoutWindow(Gtk.Window):
 
             card.pack_start(radio, False, False, 0)
             card.pack_start(desc_label, False, False, 0)
-            vbox.pack_start(card, False, False, 0)
+            tab1.pack_start(card, False, False, 0)
 
+        self.unlock_chk = Gtk.CheckButton(
+            label="Panelek zárolásának feloldása (szabadon mozgatható / átméretezhető)"
+        )
+        self.unlock_chk.set_active(not get_xfconf_bool("xfce4-panel", "/panels/panel-1/position-locked", True))
+        tab1.pack_start(self.unlock_chk, False, False, 6)
+
+        # --- 2. Fül: Méretek és Lekerekítés ---
+        tab2 = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        tab2.set_border_width(14)
+        notebook.append_page(tab2, Gtk.Label(label="Méretek és Lekerekítés"))
+
+        grid = Gtk.Grid(column_spacing=14, row_spacing=12)
+        tab2.pack_start(grid, False, False, 0)
+
+        def add_slider(row: int, label_text: str, min_v: int, max_v: int, step: int, cur: int):
+            lbl = Gtk.Label(label=label_text)
+            lbl.set_xalign(0.0)
+            scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, min_v, max_v, step)
+            scale.set_value(cur)
+            scale.set_digits(0)
+            scale.set_hexpand(True)
+            grid.attach(lbl, 0, row, 1, 1)
+            grid.attach(scale, 1, row, 1, 1)
+            return scale
+
+        cur_dock = get_plank_int("icon-size", 44) if self.current_layout == "dokk" else get_xfconf_int("xfce4-panel", "/panels/panel-1/size", 40)
+        cur_top = get_xfconf_int("xfce4-panel", "/panels/panel-1/size", 28) if self.current_layout == "dokk" else 28
+        cur_zoom = get_plank_int("zoom-percent", 145)
+        cur_hide = get_plank_str("hide-mode", "intelligent") != "none"
+
+        self.dock_scale = add_slider(0, "Dokk / Alsó tálca mérete (px):", 28, 72, 2, cur_dock)
+        self.top_scale = add_slider(1, "Felső menüsáv magassága (px):", 22, 42, 1, cur_top)
+        self.zoom_scale = add_slider(2, "Dokk nagyítás / Zoom (%):", 100, 180, 5, cur_zoom)
+        self.radius_scale = add_slider(3, "Ablaksarkok lekerekítése (px):", 0, 20, 1, get_corner_radius())
+        self.font_scale = add_slider(4, "Rendszer betűméret (pt):", 8, 14, 1, get_font_size())
+
+        hide_lbl = Gtk.Label(label="Dokk automatikus elrejtése:")
+        hide_lbl.set_xalign(0.0)
+        self.hide_switch = Gtk.Switch()
+        self.hide_switch.set_active(cur_hide)
+        self.hide_switch.set_halign(Gtk.Align.START)
+        grid.attach(hide_lbl, 0, 5, 1, 1)
+        grid.attach(self.hide_switch, 1, 5, 1, 1)
+
+        # --- 3. Fül: Háttérképek ---
+        tab3 = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        tab3.set_border_width(14)
+        notebook.append_page(tab3, Gtk.Label(label="Háttérképek"))
+
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        tab3.pack_start(scroll, True, True, 0)
+
+        self.flow = Gtk.FlowBox()
+        self.flow.set_valign(Gtk.Align.START)
+        self.flow.set_max_children_per_line(2)
+        self.flow.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        self.flow.set_column_spacing(10)
+        self.flow.set_row_spacing(10)
+        scroll.add(self.flow)
+
+        self.selected_wp = get_current_wallpaper()
+        self.wp_items = []
+        files = sorted(glob.glob(os.path.join(BG_DIR, "*.png")))
+        files = [f for f in files if os.path.basename(f) != "turulos-grub.png"]
+
+        for path in files:
+            fname = os.path.basename(path)
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            box.get_style_context().add_class("turul-thumb")
+            try:
+                pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 230, 130, True)
+                img = Gtk.Image.new_from_pixbuf(pix)
+                box.pack_start(img, False, False, 0)
+            except Exception:
+                pass
+            title = WALLPAPER_NAMES.get(fname, fname)
+            lbl = Gtk.Label(label=title)
+            lbl.set_line_wrap(True)
+            box.pack_start(lbl, False, False, 0)
+            child = Gtk.FlowBoxChild()
+            child.add(box)
+            child.wp_path = path
+            self.flow.add(child)
+            if path == self.selected_wp:
+                self.flow.select_child(child)
+
+        # --- Alsó gombok ---
         btn_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         btn_box.set_halign(Gtk.Align.END)
-        vbox.pack_end(btn_box, False, False, 0)
+        root.pack_end(btn_box, False, False, 0)
 
         close_btn = Gtk.Button(label="Bezárás")
         close_btn.get_style_context().add_class("turul-pill")
@@ -214,10 +411,30 @@ class LayoutWindow(Gtk.Window):
         btn_box.pack_start(apply_btn, False, False, 0)
 
     def on_apply(self, _widget):
+        chosen_layout = self.current_layout
         for key, radio in self.radios.items():
             if radio.get_active():
-                apply_layout(key)
+                chosen_layout = key
                 break
+
+        if chosen_layout != self.current_layout:
+            apply_layout(chosen_layout)
+            self.current_layout = chosen_layout
+
+        apply_sizes(
+            layout_id=chosen_layout,
+            dock_or_taskbar_size=int(self.dock_scale.get_value()),
+            topbar_size=int(self.top_scale.get_value()),
+            zoom_pct=int(self.zoom_scale.get_value()),
+            autohide=self.hide_switch.get_active(),
+            unlock_panels=self.unlock_chk.get_active(),
+            corner_radius=int(self.radius_scale.get_value()),
+            font_size=int(self.font_scale.get_value()),
+        )
+
+        sel = self.flow.get_selected_children()
+        if sel:
+            apply_wallpaper(sel[0].wp_path)
 
 
 def main():

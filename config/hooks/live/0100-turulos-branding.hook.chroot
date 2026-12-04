@@ -1,12 +1,35 @@
 #!/bin/bash
 set -e
 
-# 1. TurulOS háttérkép PNG renderelése SVG-ből (XFCE, LightDM és GRUB számára)
+# 1. TurulOS háttérképek, Plymouth és GRUB grafikák renderelése
 BG_DIR="/usr/share/backgrounds/turulos"
 if [ -f "${BG_DIR}/turulos-wallpaper.svg" ]; then
-  rsvg-convert -w 1920 -h 1080 "${BG_DIR}/turulos-wallpaper.svg" -o "${BG_DIR}/turulos-wallpaper.png"
-  rsvg-convert -w 1024 -h 768 "${BG_DIR}/turulos-wallpaper.svg" -o "${BG_DIR}/turulos-grub.png"
+  rsvg-convert -w 1920 -h 1080 "${BG_DIR}/turulos-wallpaper.svg" -o "${BG_DIR}/turulos-classic.png"
+  if command -v ffmpeg >/dev/null 2>&1 && [ -f "${BG_DIR}/turulos-aurora.png" ]; then
+    ffmpeg -y -i "${BG_DIR}/turulos-aurora.png" -vf scale=1024:768 "${BG_DIR}/turulos-grub.png" >/dev/null 2>&1 || \
+      rsvg-convert -w 1024 -h 768 "${BG_DIR}/turulos-wallpaper.svg" -o "${BG_DIR}/turulos-grub.png"
+  else
+    rsvg-convert -w 1024 -h 768 "${BG_DIR}/turulos-wallpaper.svg" -o "${BG_DIR}/turulos-grub.png"
+  fi
 fi
+
+PLY_DIR="/usr/share/plymouth/themes/turulos"
+if [ -d "${PLY_DIR}" ] && [ -f "/usr/share/icons/hicolor/scalable/apps/turulos-logo.svg" ]; then
+  rsvg-convert -w 160 -h 160 /usr/share/icons/hicolor/scalable/apps/turulos-logo.svg -o "${PLY_DIR}/turulos-splash-logo.png"
+  printf '%s' '<svg xmlns="http://www.w3.org/2000/svg" width="260" height="8"><rect width="260" height="8" rx="4" fill="#1e293b"/></svg>' | rsvg-convert -w 260 -h 8 -o "${PLY_DIR}/progress-bg.png"
+  printf '%s' '<svg xmlns="http://www.w3.org/2000/svg" width="260" height="8"><rect width="260" height="8" rx="4" fill="#38bdf8"/></svg>' | rsvg-convert -w 260 -h 8 -o "${PLY_DIR}/progress-fg.png"
+  plymouth-set-default-theme -R turulos || true
+fi
+
+GRUB_THEME_DIR="/usr/share/grub/themes/turulos"
+if [ -d "${GRUB_THEME_DIR}" ]; then
+  printf '%s' '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="36"><path d="M12,0 H12 A10,10 0 0 0 2,10 V26 A10,10 0 0 0 12,36 Z" fill="#0ea5e9" fill-opacity="0.35"/></svg>' | rsvg-convert -w 12 -h 36 -o "${GRUB_THEME_DIR}/select_w.png"
+  printf '%s' '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="36"><rect width="12" height="36" fill="#0ea5e9" fill-opacity="0.35"/></svg>' | rsvg-convert -w 12 -h 36 -o "${GRUB_THEME_DIR}/select_c.png"
+  printf '%s' '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="36"><path d="M0,0 A10,10 0 0 1 10,10 V26 A10,10 0 0 1 0,36 Z" fill="#0ea5e9" fill-opacity="0.35"/></svg>' | rsvg-convert -w 12 -h 36 -o "${GRUB_THEME_DIR}/select_e.png"
+  printf '%s' '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#060916" fill-opacity="0.85"/></svg>' | rsvg-convert -w 8 -h 8 -o "${GRUB_THEME_DIR}/terminal_box_c.png"
+fi
+
+chmod +x /usr/local/bin/turulos-* 2>/dev/null || true
 
 # TurulOS ikon renderelése a felső menüsávhoz
 if [ -f "/usr/share/icons/hicolor/scalable/apps/turulos-logo.svg" ]; then
