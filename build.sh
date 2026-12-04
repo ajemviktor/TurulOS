@@ -22,6 +22,7 @@ lb config \
   --distribution "${DISTRO}" \
   --architectures "${ARCH}" \
   --archive-areas "main contrib non-free non-free-firmware" \
+  --security false \
   --binary-images iso-hybrid \
   --bootappend-live "boot=live components locales=hu_HU.UTF-8 keyboard-layouts=hu quiet splash" \
   --debian-installer none \
