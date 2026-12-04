@@ -43,8 +43,8 @@ plank
 picom
 xfce4-appmenu-plugin
 vala-panel-appmenu
-appmenu-gtk2-module
 appmenu-gtk3-module
+appmenu-registrar
 plymouth
 plymouth-themes
 
