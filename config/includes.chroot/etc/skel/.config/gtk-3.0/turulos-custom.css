@@ -1,9 +1,4 @@
 /* TurulOS dinamikusan állítható lekerekítés */
-window.xfce4-panel,
-.xfce4-panel {
-  border-radius: 14px;
-}
-
 #whiskermenu-window,
 menu,
 .menu,

@@ -1,0 +1,4 @@
+# TurulOS automatikus 16:9 képernyőfelbontás beállítása még az XFCE session előtt
+if [ -x /usr/local/bin/turulos-auto-display ] && [ -n "$DISPLAY" ]; then
+  /usr/local/bin/turulos-auto-display
+fi

@@ -17,7 +17,6 @@ BG_DIR = "/usr/share/backgrounds/turulos"
 XFCONF_DIR = os.path.expanduser("~/.config/xfce4/xfconf/xfce-perchannel-xml")
 AUTOSTART_DIR = os.path.expanduser("~/.config/autostart")
 PLANK_AUTOSTART = os.path.join(AUTOSTART_DIR, "plank.desktop")
-PICOM_CONF = os.path.expanduser("~/.config/picom/picom.conf")
 GTK_CUSTOM_CSS = os.path.expanduser("~/.config/gtk-3.0/turulos-custom.css")
 STATE_FILE = os.path.expanduser("~/.config/turulos-layout")
 
@@ -25,7 +24,7 @@ LAYOUTS = {
     "klasszikus": {
         "title": "Turul Klasszikus",
         "subtitle": "Windows-stílusú modern elrendezés (Alapértelmezett)",
-        "desc": "Kompakt lebegő lekerekített alsó tálca bal oldali Turul Start menüvel, ablaklistával és jobb oldali ablakgombokkal.",
+        "desc": "Teljes szélességű áttetsző alsó tálca bal oldali Turul Start menüvel, ablaklistával és jobb oldali ablakgombokkal.",
         "theme": "TurulOS-Klasszikus",
         "button_layout": "|HMC",
         "gtk_layout": "menu:minimize,maximize,close",
@@ -34,7 +33,7 @@ LAYOUTS = {
     "dokk": {
         "title": "Turul Dokk",
         "subtitle": "Apple-ihletésű elrendezés",
-        "desc": "Lebegő lekerekített felső menüsáv, alul üveghatású zoomolós dokk és bal oldali közlekedésilámpa-gombok.",
+        "desc": "Teljes szélességű felső menüsáv, alul középre igazított üveghatású zoomolós dokk és bal oldali ablakgombok.",
         "theme": "TurulOS-Dark",
         "button_layout": "CHM|",
         "gtk_layout": "close,minimize,maximize:",
@@ -117,9 +116,9 @@ def get_xfconf_bool(channel: str, prop: str, default: bool) -> bool:
 
 
 def get_corner_radius() -> int:
-    if os.path.isfile(PICOM_CONF):
-        with open(PICOM_CONF, "r", encoding="utf-8") as f:
-            m = re.search(r"^corner-radius\s*=\s*(\d+)\s*;", f.read(), re.MULTILINE)
+    if os.path.isfile(GTK_CUSTOM_CSS):
+        with open(GTK_CUSTOM_CSS, "r", encoding="utf-8") as f:
+            m = re.search(r"border-radius:\s*(\d+)px", f.read())
             if m:
                 return int(m.group(1))
     return 14
@@ -169,6 +168,10 @@ def apply_layout(layout_id: str) -> None:
     shutil.copy2(src_xml, dst_xml)
 
     subprocess.run(
+        ["xfconf-query", "-c", "xfwm4", "-p", "/general/use_compositing", "-n", "-t", "bool", "-s", "true"],
+        check=False,
+    )
+    subprocess.run(
         ["xfconf-query", "-c", "xfwm4", "-p", "/general/theme", "-n", "-t", "string", "-s", cfg["theme"]],
         check=False,
     )
@@ -186,11 +189,12 @@ def apply_layout(layout_id: str) -> None:
     )
 
     set_plank_autostart(cfg["use_plank"])
+    subprocess.run(["pkill", "-x", "plank"], check=False)
     if cfg["use_plank"]:
-        if subprocess.run(["pgrep", "-x", "plank"], stdout=subprocess.DEVNULL).returncode != 0:
-            subprocess.Popen(["/usr/local/bin/turulos-plank-start"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-    else:
-        subprocess.run(["pkill", "-x", "plank"], check=False)
+        plank_path = "net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/"
+        subprocess.run(["gsettings", "set", plank_path, "alignment", "center"], check=False)
+        subprocess.run(["gsettings", "set", plank_path, "offset", "0"], check=False)
+        subprocess.Popen(["/usr/local/bin/turulos-plank-start"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
     subprocess.Popen(["xfce4-panel"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
@@ -229,6 +233,8 @@ def apply_sizes(
     subprocess.run(["gsettings", "set", plank_path, "zoom-enabled", "true" if zoom_pct > 100 else "false"], check=False)
     subprocess.run(["gsettings", "set", plank_path, "zoom-percent", str(zoom_pct)], check=False)
     subprocess.run(["gsettings", "set", plank_path, "hide-mode", "intelligent" if autohide else "none"], check=False)
+    subprocess.run(["gsettings", "set", plank_path, "alignment", "center"], check=False)
+    subprocess.run(["gsettings", "set", plank_path, "offset", "0"], check=False)
 
     subprocess.run(
         ["xfconf-query", "-c", "xsettings", "-p", "/Gtk/FontName", "-n", "-t", "string", "-s", f"Inter {font_size}"],
@@ -243,30 +249,15 @@ def apply_sizes(
         check=False,
     )
 
-    # GTK CSS lekerekítés frissítése
     os.makedirs(os.path.dirname(GTK_CUSTOM_CSS), exist_ok=True)
     btn_r = max(4, min(corner_radius, 12))
     css_data = (
-        f"window.xfce4-panel,\n.xfce4-panel {{\n  border-radius: {corner_radius}px;\n}}\n\n"
         f"#whiskermenu-window,\nmenu,\n.menu,\n.context-menu,\npopover,\npopover.background,\ntooltip,\ntooltip.background {{\n  border-radius: {corner_radius}px;\n}}\n\n"
         f"button,\nentry,\ncombobox button {{\n  border-radius: {btn_r}px;\n}}\n"
     )
     with open(GTK_CUSTOM_CSS, "w", encoding="utf-8") as f:
         f.write(css_data)
 
-    # Picom lekerekítés frissítése
-    os.makedirs(os.path.dirname(PICOM_CONF), exist_ok=True)
-    txt = ""
-    if os.path.isfile(PICOM_CONF):
-        with open(PICOM_CONF, "r", encoding="utf-8") as f:
-            txt = f.read()
-    new_txt, n = re.subn(r"^corner-radius\s*=\s*\d+\s*;", f"corner-radius = {corner_radius};", txt, count=1, flags=re.MULTILINE)
-    if n == 0:
-        new_txt = f"corner-radius = {corner_radius};\n" + txt
-    with open(PICOM_CONF, "w", encoding="utf-8") as f:
-        f.write(new_txt)
-
-    subprocess.run(["/usr/local/bin/turulos-start-picom"], check=False)
     subprocess.run(["xfce4-panel", "-r"], check=False)
 
 
@@ -363,7 +354,7 @@ class LayoutWindow(Gtk.Window):
 
         cur_dock = get_plank_int("icon-size", 40) if self.current_layout == "dokk" else get_xfconf_int("xfce4-panel", "/panels/panel-1/size", 36)
         cur_top = get_xfconf_int("xfce4-panel", "/panels/panel-1/size", 28) if self.current_layout == "dokk" else 28
-        cur_len = get_xfconf_int("xfce4-panel", "/panels/panel-1/length", 98)
+        cur_len = get_xfconf_int("xfce4-panel", "/panels/panel-1/length", 100)
         cur_zoom = get_plank_int("zoom-percent", 145)
         cur_hide = get_plank_str("hide-mode", "none") != "none"
         cur_desktop_icon = get_xfconf_int("xfce4-desktop", "/desktop-icons/icon-size", 32)
@@ -372,7 +363,7 @@ class LayoutWindow(Gtk.Window):
         self.len_scale = add_slider(1, "Panel / Tálca szélessége (%):", 65, 100, 1, cur_len)
         self.top_scale = add_slider(2, "Felső menüsáv magassága (px):", 22, 44, 1, cur_top)
         self.zoom_scale = add_slider(3, "Dokk nagyítás / Zoom (%):", 100, 180, 5, cur_zoom)
-        self.radius_scale = add_slider(4, "Ablakok és tálca lekerekítése (px):", 0, 24, 1, get_corner_radius())
+        self.radius_scale = add_slider(4, "Menük és gombok lekerekítése (px):", 0, 24, 1, get_corner_radius())
         self.font_scale = add_slider(5, "Rendszer betűméret (pt):", 8, 15, 1, get_font_size())
         self.icon_scale = add_slider(6, "Asztali ikonok mérete (px):", 24, 64, 2, cur_desktop_icon)
 

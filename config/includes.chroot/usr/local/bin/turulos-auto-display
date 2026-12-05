@@ -1,0 +1,37 @@
+#!/bin/bash
+# TurulOS automatikus 16:9 felbontás beállítása (1920x1080 -> 1600x900 -> 1366x768 -> 1280x720)
+command -v xrandr >/dev/null 2>&1 || exit 0
+[ -n "${DISPLAY:-}" ] || exit 0
+
+OUT="$(xrandr --query 2>/dev/null | awk '/ connected/{print $1; exit}')"
+[ -n "${OUT}" ] || exit 0
+
+MODES="$(xrandr --query 2>/dev/null)"
+
+for res in 1920x1080 1600x900 1366x768 1280x720; do
+  if printf '%s\n' "${MODES}" | grep -qE "^[[:space:]]+${res}[[:space:]]"; then
+    if xrandr --output "${OUT}" --mode "${res}" 2>/dev/null; then
+      exit 0
+    fi
+  fi
+done
+
+# Ha VirtualBox/VMware kezdetben nem listázza az 1920x1080 vagy 1280x720 módot, adjuk hozzá CVT-vel
+if command -v cvt >/dev/null 2>&1; then
+  for pair in "1920 1080" "1280 720"; do
+    set -- $pair
+    W="$1"; H="$2"
+    LINE="$(cvt "${W}" "${H}" 60 2>/dev/null | awk '/Modeline/{sub(/^Modeline /,""); print}')"
+    NAME="$(printf '%s\n' "${LINE}" | awk '{print $1}' | tr -d '"')"
+    REST="$(printf '%s\n' "${LINE}" | cut -d' ' -f2-)"
+    if [ -n "${NAME}" ] && [ -n "${REST}" ]; then
+      xrandr --newmode "${NAME}" ${REST} 2>/dev/null || true
+      xrandr --addmode "${OUT}" "${NAME}" 2>/dev/null || true
+      if xrandr --output "${OUT}" --mode "${NAME}" 2>/dev/null; then
+        exit 0
+      fi
+    fi
+  done
+fi
+
+xrandr --output "${OUT}" --auto 2>/dev/null || true

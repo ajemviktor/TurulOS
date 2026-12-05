@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Turul Kereső
+Comment=Gyors kereső és számológép (Alt+Space)
+Exec=/usr/local/bin/turulos-spotlight
+Icon=system-search
+Terminal=false
+Categories=Utility;
+OnlyShowIn=XFCE;

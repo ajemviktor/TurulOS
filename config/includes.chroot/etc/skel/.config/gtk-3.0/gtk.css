@@ -4,12 +4,14 @@
 @define-color turul_accent #38bdf8;
 @define-color turul_glass rgba(14, 18, 30, 0.84);
 
-/* Lebegő lekerekített XFCE panel és tálca */
+/* Teljes szélességű, letisztult üveghatású XFCE panel és tálca */
 window.xfce4-panel,
 .xfce4-panel {
   background-color: @turul_glass;
   color: #f1f5f9;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-top: 1px solid rgba(255, 255, 255, 0.10);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 0px;
 }
 
 .xfce4-panel button {

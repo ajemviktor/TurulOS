@@ -81,13 +81,13 @@ EOF
   render_svg "${xfwm_dir}" "left-active.png" 1 8 '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="8"><rect width="1" height="8" fill="#2c3246"/></svg>'
   render_svg "${xfwm_dir}" "right-active.png" 1 8 '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="8"><rect width="1" height="8" fill="#2c3246"/></svg>'
   render_svg "${xfwm_dir}" "bottom-active.png" 8 1 '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="1"><rect width="8" height="1" fill="#2c3246"/></svg>'
-  render_svg "${xfwm_dir}" "bottom-left-active.png" 4 4 '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#181b28"/></svg>'
-  render_svg "${xfwm_dir}" "bottom-right-active.png" 4 4 '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#181b28"/></svg>'
+  render_svg "${xfwm_dir}" "bottom-left-active.png" 10 10 '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><path d="M10,0 H0 A10,10 0 0 0 10,10 Z" fill="#181b28"/><path d="M0.5,0 A9.5,9.5 0 0 0 10,9.5" fill="none" stroke="#2c3246" stroke-width="1"/></svg>'
+  render_svg "${xfwm_dir}" "bottom-right-active.png" 10 10 '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><path d="M0,0 H10 A10,10 0 0 1 0,10 Z" fill="#181b28"/><path d="M9.5,0 A9.5,9.5 0 0 1 0,9.5" fill="none" stroke="#2c3246" stroke-width="1"/></svg>'
   render_svg "${xfwm_dir}" "left-inactive.png" 1 8 '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="8"><rect width="1" height="8" fill="#212534"/></svg>'
   render_svg "${xfwm_dir}" "right-inactive.png" 1 8 '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="8"><rect width="1" height="8" fill="#212534"/></svg>'
   render_svg "${xfwm_dir}" "bottom-inactive.png" 8 1 '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="1"><rect width="8" height="1" fill="#212534"/></svg>'
-  render_svg "${xfwm_dir}" "bottom-left-inactive.png" 4 4 '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#12141f"/></svg>'
-  render_svg "${xfwm_dir}" "bottom-right-inactive.png" 4 4 '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#12141f"/></svg>'
+  render_svg "${xfwm_dir}" "bottom-left-inactive.png" 10 10 '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><path d="M10,0 H0 A10,10 0 0 0 10,10 Z" fill="#12141f"/><path d="M0.5,0 A9.5,9.5 0 0 0 10,9.5" fill="none" stroke="#212534" stroke-width="1"/></svg>'
+  render_svg "${xfwm_dir}" "bottom-right-inactive.png" 10 10 '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><path d="M0,0 H10 A10,10 0 0 1 0,10 Z" fill="#12141f"/><path d="M9.5,0 A9.5,9.5 0 0 1 0,9.5" fill="none" stroke="#212534" stroke-width="1"/></svg>'
 }
 
 # 2. TurulOS-Klasszikus (Windows-stílusú modern gombok) + TurulOS-Dark (Apple gombok)
@@ -129,22 +129,6 @@ make_apple_btn "hide" "#febc2e" "<path d='M7,14 H13' stroke='#5a3e00' stroke-wid
 make_apple_btn "maximize" "#28c840" "<path d='M7.5,14 H12.5 M10,11.5 V16.5' stroke='#004d0c' stroke-width='1.5' stroke-linecap='round'/>"
 make_apple_btn "maximize-toggled" "#28c840" "<path d='M7.5,14 H12.5 M10,11.5 V16.5' stroke='#004d0c' stroke-width='1.5' stroke-linecap='round'/>"
 make_apple_btn "menu" "#64748b" "<circle cx='10' cy='14' r='2' fill='#e2e8f0'/>"
-
-if [ -f "/usr/share/themes/TurulOS-Dark/gtk-3.0/gtk.css" ]; then
-  cat << 'EOF' >> /usr/share/themes/TurulOS-Dark/gtk-3.0/gtk.css
-headerbar button.titlebutton.close,
-headerbar button.titlebutton.minimize,
-headerbar button.titlebutton.maximize {
-  min-width: 14px; min-height: 14px; padding: 0; margin: 0 4px; border-radius: 999px; color: transparent;
-}
-headerbar button.titlebutton.close { background-color: #ff5f57; }
-headerbar button.titlebutton.close:hover { color: #4c0002; }
-headerbar button.titlebutton.minimize { background-color: #febc2e; }
-headerbar button.titlebutton.minimize:hover { color: #5a3e00; }
-headerbar button.titlebutton.maximize { background-color: #28c840; }
-headerbar button.titlebutton.maximize:hover { color: #004d0c; }
-EOF
-fi
 
 # Windows-stílusú modern lekerekített gombok a TurulOS-Klasszikus témához
 WIN_XFWM="/usr/share/themes/TurulOS-Klasszikus/xfwm4"

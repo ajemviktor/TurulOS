@@ -17,6 +17,9 @@ firmware-realtek
 firmware-atheros
 intel-microcode
 xserver-xorg-video-intel
+xserver-xorg-video-vmware
+spice-vdagent
+x11-xserver-utils
 mesa-vulkan-drivers
 mesa-utils
 va-driver-all
@@ -45,11 +48,7 @@ fonts-inter
 fonts-noto
 fonts-noto-color-emoji
 plank
-picom
-xfce4-appmenu-plugin
-vala-panel-appmenu
-appmenu-gtk3-module
-appmenu-registrar
+xcape
 plymouth
 plymouth-themes
 

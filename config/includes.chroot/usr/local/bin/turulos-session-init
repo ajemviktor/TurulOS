@@ -1,11 +1,14 @@
 #!/bin/bash
-# TurulOS munkamenet-indító: Picom kompozitor, kompakt alapbeállítások és panel/dokk szinkron
+# TurulOS munkamenet-indító: 16:9 felbontás, xcape (Win->Start), natív XFWM4 kompozitor és dokk
 
-/usr/local/bin/turulos-start-picom
+/usr/local/bin/turulos-auto-display || true
 
-MARKER="${HOME}/.config/.turulos-v5-init"
+MARKER="${HOME}/.config/.turulos-v6-init"
 if [ ! -f "${MARKER}" ]; then
-  xfconf-query -c xfwm4 -p /general/use_compositing -n -t bool -s false 2>/dev/null || true
+  xfconf-query -c xfwm4 -p /general/use_compositing -n -t bool -s true 2>/dev/null || true
+  xfconf-query -c xfwm4 -p /general/show_frame_shadow -n -t bool -s true 2>/dev/null || true
+  xfconf-query -c xfwm4 -p /general/show_popup_shadow -n -t bool -s true 2>/dev/null || true
+  xfconf-query -c xfwm4 -p /general/show_dock_shadow -n -t bool -s false 2>/dev/null || true
   xfconf-query -c xfwm4 -p /general/theme -n -t string -s "TurulOS-Klasszikus" 2>/dev/null || true
   xfconf-query -c xfwm4 -p /general/button_layout -n -t string -s "|HMC" 2>/dev/null || true
   xfconf-query -c xfwm4 -p /general/title_font -n -t string -s "Inter Semi-Bold 9" 2>/dev/null || true
@@ -31,23 +34,16 @@ if [ ! -f "${MARKER}" ]; then
   touch "${MARKER}"
 fi
 
-PANEL_UP=0
-for i in $(seq 1 15); do
-  if pgrep -x xfce4-panel >/dev/null 2>&1; then
-    PANEL_UP=1
-    break
-  fi
-  sleep 0.3
-done
-
-if [ "${PANEL_UP}" -eq 1 ]; then
-  xfce4-panel -r >/dev/null 2>&1 &
-else
-  xfce4-panel >/dev/null 2>&1 &
+# Win (Super) gomb egyszeri megnyomására nyíljon a Start menü (miközben Win+E, Win+D stb. továbbra is működik)
+if command -v xcape >/dev/null 2>&1; then
+  pkill -x xcape 2>/dev/null || true
+  xcape -e 'Super_L=Alt_L|F1;Super_R=Alt_L|F1'
 fi
 
+# Ha Dokk mód van bekapcsolva, a felbontás beállítása után középre igazítva induljon a Plank
 LAYOUT="klasszikus"
 [ -f "${HOME}/.config/turulos-layout" ] && LAYOUT="$(cat "${HOME}/.config/turulos-layout")"
-if [ "${LAYOUT}" = "dokk" ] && ! pgrep -x plank >/dev/null 2>&1; then
+if [ "${LAYOUT}" = "dokk" ]; then
+  pkill -x plank 2>/dev/null || true
   /usr/local/bin/turulos-plank-start >/dev/null 2>&1 &
 fi

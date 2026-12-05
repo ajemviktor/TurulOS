@@ -1,0 +1,361 @@
+#!/usr/bin/env python3
+import ast
+import configparser
+import glob
+import math
+import operator
+import os
+import re
+import shlex
+import subprocess
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gdk, Gtk
+
+APP_DIRS = [
+    os.path.expanduser("~/.local/share/applications"),
+    "/usr/share/applications",
+]
+
+SAFE_OPS = {
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.Div: operator.truediv,
+    ast.FloorDiv: operator.floordiv,
+    ast.Mod: operator.mod,
+    ast.Pow: operator.pow,
+    ast.UAdd: operator.pos,
+    ast.USub: operator.neg,
+}
+
+SAFE_FUNCS = {
+    "sqrt": math.sqrt,
+    "sin": math.sin,
+    "cos": math.cos,
+    "tan": math.tan,
+    "log": math.log,
+    "log10": math.log10,
+    "abs": abs,
+    "round": round,
+}
+
+SAFE_CONSTS = {"pi": math.pi, "e": math.e}
+
+SPOT_CSS = b"""
+window.turul-spot {
+  background-color: rgba(15, 19, 31, 0.94);
+  border: 1px solid rgba(56, 189, 248, 0.40);
+  border-radius: 18px;
+}
+entry.turul-spot-entry {
+  background-color: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 14pt;
+  color: #f8fafc;
+}
+row.turul-spot-row {
+  border-radius: 10px;
+  padding: 6px 10px;
+  margin: 2px 0;
+}
+row.turul-spot-row:selected {
+  background-color: rgba(56, 189, 248, 0.28);
+}
+"""
+
+
+def eval_math(expr: str):
+    s = expr.strip()
+    if not s or not re.search(r"[0-9]", s):
+        return None
+    s = s.replace("^", "**").replace(",", ".")
+    try:
+        node = ast.parse(s, mode="eval").body
+    except Exception:
+        return None
+
+    def _eval(n):
+        if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)):
+            return n.value
+        if isinstance(n, ast.Name) and n.id in SAFE_CONSTS:
+            return SAFE_CONSTS[n.id]
+        if isinstance(n, ast.UnaryOp) and type(n.op) in SAFE_OPS:
+            return SAFE_OPS[type(n.op)](_eval(n.operand))
+        if isinstance(n, ast.BinOp) and type(n.op) in SAFE_OPS:
+            if isinstance(n.op, ast.Pow):
+                exp = _eval(n.right)
+                if abs(exp) > 1000:
+                    raise ValueError("Exponent too large")
+            return SAFE_OPS[type(n.op)](_eval(n.left), _eval(n.right))
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in SAFE_FUNCS:
+            args = [_eval(a) for a in n.args]
+            return SAFE_FUNCS[n.func.id](*args)
+        raise ValueError("Unsupported")
+
+    try:
+        val = _eval(node)
+        if isinstance(val, float):
+            if val.is_integer():
+                return str(int(val))
+            return f"{val:.8g}"
+        return str(val)
+    except Exception:
+        return None
+
+
+def load_apps():
+    apps = []
+    seen = set()
+    for d in APP_DIRS:
+        if not os.path.isdir(d):
+            continue
+        for path in sorted(glob.glob(os.path.join(d, "*.desktop"))):
+            fname = os.path.basename(path)
+            if fname in seen:
+                continue
+            cp = configparser.ConfigParser(interpolation=None)
+            try:
+                cp.read(path, encoding="utf-8")
+                if "Desktop Entry" not in cp:
+                    continue
+                sec = cp["Desktop Entry"]
+                if sec.get("NoDisplay", "").lower() == "true" or sec.get("Hidden", "").lower() == "true":
+                    continue
+                name = sec.get("Name[hu]") or sec.get("Name")
+                exec_cmd = sec.get("Exec", "")
+                if not name or not exec_cmd:
+                    continue
+                icon = sec.get("Icon", "application-x-executable")
+                comment = sec.get("Comment[hu]") or sec.get("Comment") or sec.get("GenericName[hu]") or sec.get("GenericName") or ""
+                clean_exec = re.sub(r"\s+%[fFuUdDnNickvm]", "", exec_cmd).strip()
+                apps.append({
+                    "kind": "app",
+                    "name": name,
+                    "sub": comment,
+                    "icon": icon,
+                    "exec": clean_exec,
+                    "search": f"{name} {comment} {fname}".lower(),
+                })
+                seen.add(fname)
+            except Exception:
+                continue
+    return apps
+
+
+def search_files(query: str):
+    if len(query) < 2:
+        return []
+    q = query.lower()
+    roots = [
+        os.path.expanduser("~/Asztal"),
+        os.path.expanduser("~/Desktop"),
+        os.path.expanduser("~/Dokumentumok"),
+        os.path.expanduser("~/Documents"),
+        os.path.expanduser("~/Letöltések"),
+        os.path.expanduser("~/Downloads"),
+        os.path.expanduser("~"),
+    ]
+    results = []
+    seen = set()
+    for r in roots:
+        if not os.path.isdir(r):
+            continue
+        try:
+            for entry in os.scandir(r):
+                if entry.name.startswith("."):
+                    continue
+                if q in entry.name.lower() and entry.path not in seen:
+                    seen.add(entry.path)
+                    results.append({
+                        "kind": "file",
+                        "name": entry.name,
+                        "sub": entry.path,
+                        "icon": "folder" if entry.is_dir() else "text-x-generic",
+                        "path": entry.path,
+                    })
+                    if len(results) >= 5:
+                        return results
+        except Exception:
+            continue
+    return results
+
+
+class SpotlightWindow(Gtk.Window):
+    def __init__(self):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        self.set_title("Turul Kereső")
+        self.set_decorated(False)
+        self.set_keep_above(True)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_default_size(620, 72)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        self.set_border_width(14)
+
+        screen = self.get_screen()
+        visual = screen.get_rgba_visual()
+        if visual is not None and screen.is_composited():
+            self.set_visual(visual)
+        self.set_app_paintable(True)
+
+        provider = Gtk.CssProvider()
+        provider.load_from_data(SPOT_CSS)
+        Gtk.StyleContext.add_provider_for_screen(
+            screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+        self.get_style_context().add_class("turul-spot")
+
+        self.apps = load_apps()
+        self.items = []
+
+        vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.add(vbox)
+
+        self.entry = Gtk.Entry()
+        self.entry.set_placeholder_text("Turul Kereső — appok, fájlok vagy számítás (pl. 12*8)...")
+        self.entry.get_style_context().add_class("turul-spot-entry")
+        self.entry.connect("changed", self.on_changed)
+        self.entry.connect("activate", self.on_activate)
+        vbox.pack_start(self.entry, False, False, 0)
+
+        self.scroll = Gtk.ScrolledWindow()
+        self.scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.scroll.set_max_content_height(320)
+        self.scroll.set_propagate_natural_height(True)
+        vbox.pack_start(self.scroll, True, True, 0)
+
+        self.listbox = Gtk.ListBox()
+        self.listbox.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        self.listbox.connect("row-activated", self.on_row_activated)
+        self.scroll.add(self.listbox)
+
+        self.connect("key-press-event", self.on_key)
+        self.connect("focus-out-event", lambda *_: Gtk.main_quit())
+        self.populate("")
+
+    def on_key(self, _w, event):
+        if event.keyval == Gdk.KEY_Escape:
+            Gtk.main_quit()
+            return True
+        if event.keyval == Gdk.KEY_Down:
+            row = self.listbox.get_selected_row()
+            idx = row.get_index() + 1 if row else 0
+            nxt = self.listbox.get_row_at_index(idx)
+            if nxt:
+                self.listbox.select_row(nxt)
+            return True
+        if event.keyval == Gdk.KEY_Up:
+            row = self.listbox.get_selected_row()
+            idx = row.get_index() - 1 if row else 0
+            if idx >= 0:
+                prv = self.listbox.get_row_at_index(idx)
+                if prv:
+                    self.listbox.select_row(prv)
+            return True
+        return False
+
+    def on_changed(self, _entry):
+        self.populate(self.entry.get_text())
+
+    def populate(self, query: str):
+        for child in self.listbox.get_children():
+            self.listbox.remove(child)
+        self.items = []
+
+        q = query.strip()
+        ql = q.lower()
+
+        math_res = eval_math(q)
+        if math_res is not None:
+            self.items.append({
+                "kind": "math",
+                "name": f"= {math_res}",
+                "sub": "Enter: eredmény másolása a vágólapra",
+                "icon": "accessories-calculator",
+                "value": math_res,
+            })
+
+        if not ql:
+            matched_apps = [a for a in self.apps if any(k in a["exec"] for k in ("firefox", "thunar", "terminal", "Software", "turulos-layout"))][:6]
+        else:
+            starts = [a for a in self.apps if a["name"].lower().startswith(ql)]
+            contains = [a for a in self.apps if not a["name"].lower().startswith(ql) and ql in a["search"]]
+            matched_apps = (starts + contains)[:8]
+
+        self.items.extend(matched_apps)
+        if ql:
+            self.items.extend(search_files(q))
+
+        for item in self.items:
+            row = Gtk.ListBoxRow()
+            row.get_style_context().add_class("turul-spot-row")
+            hbox = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            row.add(hbox)
+
+            img = Gtk.Image.new_from_icon_name(item["icon"], Gtk.IconSize.DND)
+            img.set_pixel_size(28)
+            hbox.pack_start(img, False, False, 0)
+
+            tbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+            lbl = Gtk.Label(label=item["name"])
+            lbl.set_xalign(0.0)
+            tbox.pack_start(lbl, False, False, 0)
+            if item.get("sub"):
+                sub = Gtk.Label(label=item["sub"])
+                sub.set_xalign(0.0)
+                sub.get_style_context().add_class("dim-label")
+                tbox.pack_start(sub, False, False, 0)
+            hbox.pack_start(tbox, True, True, 0)
+            self.listbox.add(row)
+
+        self.listbox.show_all()
+        first = self.listbox.get_row_at_index(0)
+        if first:
+            self.listbox.select_row(first)
+        self.scroll.set_visible(len(self.items) > 0)
+
+    def launch_item(self, item):
+        if item["kind"] == "math":
+            cb = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+            cb.set_text(item["value"], -1)
+            cb.store()
+        elif item["kind"] == "app":
+            subprocess.Popen(
+                shlex.split(item["exec"]),
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+        elif item["kind"] == "file":
+            subprocess.Popen(
+                ["xdg-open", item["path"]],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+        Gtk.main_quit()
+
+    def on_activate(self, _entry):
+        row = self.listbox.get_selected_row()
+        if row and 0 <= row.get_index() < len(self.items):
+            self.launch_item(self.items[row.get_index()])
+
+    def on_row_activated(self, _lb, row):
+        if row and 0 <= row.get_index() < len(self.items):
+            self.launch_item(self.items[row.get_index()])
+
+
+def main():
+    win = SpotlightWindow()
+    win.show_all()
+    win.entry.grab_focus()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()
