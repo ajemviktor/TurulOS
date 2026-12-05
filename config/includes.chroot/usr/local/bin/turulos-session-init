@@ -27,7 +27,7 @@ if [ ! -f "${MARKER}" ]; then
   fi
 
   for p in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep '/last-image$'); do
-    xfconf-query -c xfce4-desktop -p "$p" -s "/usr/share/backgrounds/turulos/turulos-aurora.png" 2>/dev/null || true
+    xfconf-query -c xfce4-desktop -p "$p" -s "/usr/share/backgrounds/turulos/turulos-obsidian.png" 2>/dev/null || true
   done
 
   mkdir -p "${HOME}/.config"

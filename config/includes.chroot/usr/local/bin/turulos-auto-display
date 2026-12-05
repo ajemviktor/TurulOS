@@ -1,5 +1,5 @@
 #!/bin/bash
-# TurulOS automatikus 16:9 felbontás beállítása (1920x1080 -> 1600x900 -> 1366x768 -> 1280x720)
+# TurulOS automatikus felbontás beállítása (belső beállítás -> 1920x1080 -> 1600x900 -> 1366x768 -> 1280x720)
 command -v xrandr >/dev/null 2>&1 || exit 0
 [ -n "${DISPLAY:-}" ] || exit 0
 
@@ -8,7 +8,17 @@ OUT="$(xrandr --query 2>/dev/null | awk '/ connected/{print $1; exit}')"
 
 MODES="$(xrandr --query 2>/dev/null)"
 
-for res in 1920x1080 1600x900 1366x768 1280x720; do
+# 1. Mentett belső felbontás ellenőrzése (/etc/turulos/preferred-res vagy XFCE displays.xml)
+PREF_RES=""
+if [ -s /etc/turulos/preferred-res ]; then
+  PREF_RES="$(tr -d ' \t\r\n' < /etc/turulos/preferred-res)"
+elif [ -f /home/user/.config/xfce4/xfconf/xfce-perchannel-xml/displays.xml ]; then
+  PREF_RES="$(grep -oE 'name="Resolution"[^>]*value="[0-9]+x[0-9]+"' /home/user/.config/xfce4/xfconf/xfce-perchannel-xml/displays.xml | head -n1 | sed -E 's/.*value="([0-9]+x[0-9]+)".*/\1/')"
+fi
+
+CANDIDATES="${PREF_RES} 1920x1080 1600x900 1366x768 1280x720"
+for res in ${CANDIDATES}; do
+  [ -n "${res}" ] || continue
   if printf '%s\n' "${MODES}" | grep -qE "^[[:space:]]+${res}[[:space:]]"; then
     if xrandr --output "${OUT}" --mode "${res}" 2>/dev/null; then
       exit 0
@@ -16,11 +26,12 @@ for res in 1920x1080 1600x900 1366x768 1280x720; do
   fi
 done
 
-# Ha VirtualBox/VMware kezdetben nem listázza az 1920x1080 vagy 1280x720 módot, adjuk hozzá CVT-vel
 if command -v cvt >/dev/null 2>&1; then
-  for pair in "1920 1080" "1280 720"; do
-    set -- $pair
-    W="$1"; H="$2"
+  for res in ${CANDIDATES}; do
+    [ -n "${res}" ] || continue
+    W="${res%x*}"
+    H="${res#*x}"
+    [ -n "${W}" ] && [ -n "${H}" ] || continue
     LINE="$(cvt "${W}" "${H}" 60 2>/dev/null | awk '/Modeline/{sub(/^Modeline /,""); print}')"
     NAME="$(printf '%s\n' "${LINE}" | awk '{print $1}' | tr -d '"')"
     REST="$(printf '%s\n' "${LINE}" | cut -d' ' -f2-)"

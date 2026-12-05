@@ -5,8 +5,8 @@ set -e
 BG_DIR="/usr/share/backgrounds/turulos"
 if [ -f "${BG_DIR}/turulos-wallpaper.svg" ]; then
   rsvg-convert -w 1920 -h 1080 "${BG_DIR}/turulos-wallpaper.svg" -o "${BG_DIR}/turulos-classic.png"
-  if command -v ffmpeg >/dev/null 2>&1 && [ -f "${BG_DIR}/turulos-aurora.png" ]; then
-    ffmpeg -y -i "${BG_DIR}/turulos-aurora.png" -vf scale=1024:768 "${BG_DIR}/turulos-grub.png" >/dev/null 2>&1 || \
+  if command -v ffmpeg >/dev/null 2>&1 && [ -f "${BG_DIR}/turulos-obsidian.png" ]; then
+    ffmpeg -y -i "${BG_DIR}/turulos-obsidian.png" -vf scale=1024:768 "${BG_DIR}/turulos-grub.png" >/dev/null 2>&1 || \
       rsvg-convert -w 1024 -h 768 "${BG_DIR}/turulos-wallpaper.svg" -o "${BG_DIR}/turulos-grub.png"
   else
     rsvg-convert -w 1024 -h 768 "${BG_DIR}/turulos-wallpaper.svg" -o "${BG_DIR}/turulos-grub.png"
@@ -29,13 +29,18 @@ if [ -d "${GRUB_THEME_DIR}" ]; then
   printf '%s' '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#060916" fill-opacity="0.85"/></svg>' | rsvg-convert -w 8 -h 8 -o "${GRUB_THEME_DIR}/terminal_box_c.png"
 fi
 
+mkdir -p /etc/turulos
+touch /etc/turulos/preferred-res
+chmod 0666 /etc/turulos/preferred-res
+
 chmod +x /usr/local/bin/* 2>/dev/null || true
 
-# TurulOS ikon renderelése a Start gombhoz és a menühöz
+# TurulOS ikon renderelése a Start gombhoz és a LightDM-hez
 if [ -f "/usr/share/icons/hicolor/scalable/apps/turulos-logo.svg" ]; then
-  mkdir -p /usr/share/icons/hicolor/24x24/apps /usr/share/icons/hicolor/48x48/apps
+  mkdir -p /usr/share/icons/hicolor/24x24/apps /usr/share/icons/hicolor/48x48/apps /usr/share/icons/hicolor/128x128/apps
   rsvg-convert -w 24 -h 24 /usr/share/icons/hicolor/scalable/apps/turulos-logo.svg -o /usr/share/icons/hicolor/24x24/apps/turulos-logo.png
   rsvg-convert -w 48 -h 48 /usr/share/icons/hicolor/scalable/apps/turulos-logo.svg -o /usr/share/icons/hicolor/48x48/apps/turulos-logo.png
+  rsvg-convert -w 128 -h 128 /usr/share/icons/hicolor/scalable/apps/turulos-logo.svg -o /usr/share/icons/hicolor/128x128/apps/turulos-logo.png
   gtk-update-icon-cache -f /usr/share/icons/hicolor || true
 fi
 
