@@ -1,0 +1,2 @@
+#!/bin/bash
+exec fastfetch --config /etc/turulos/fastfetch.jsonc "$@"

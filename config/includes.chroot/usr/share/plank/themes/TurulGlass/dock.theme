@@ -1,6 +1,6 @@
 [PlankTheme]
-TopRoundness=16
-BottomRoundness=16
+TopRoundness=20
+BottomRoundness=20
 TopPadding=4
 BottomPadding=4
 ItemPadding=6
@@ -56,5 +56,5 @@ OuterStrokeColor=255;;255;;255;;42
 FillStartColor=22;;26;;40;;212
 FillEndColor=15;;18;;30;;226
 InnerStrokeColor=255;;255;;255;;24
-TopRoundness=16
-BottomRoundness=16
+TopRoundness=20
+BottomRoundness=20

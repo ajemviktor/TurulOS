@@ -1,0 +1,36 @@
+#!/bin/bash
+# TurulOS munkamenet-indító: biztosítja a Picom lekerekítést, az RGBA panelt, a dokkot és az asztali ikont
+
+/usr/local/bin/turulos-start-picom
+
+MARKER="${HOME}/.config/.turulos-v3-init"
+if [ ! -f "${MARKER}" ]; then
+  xfconf-query -c xfwm4 -p /general/use_compositing -n -t bool -s false 2>/dev/null || true
+  xfconf-query -c xfwm4 -p /general/theme -n -t string -s "TurulOS-Dark" 2>/dev/null || true
+  xfconf-query -c xfwm4 -p /general/button_layout -n -t string -s "CHM|" 2>/dev/null || true
+  xfconf-query -c xsettings -p /Net/ThemeName -n -t string -s "TurulOS-Dark" 2>/dev/null || true
+  xfconf-query -c xsettings -p /Net/IconThemeName -n -t string -s "Papirus-Dark" 2>/dev/null || true
+  xfconf-query -c xsettings -p /Gtk/CursorThemeName -n -t string -s "Bibata-Modern-Classic" 2>/dev/null || true
+  xfconf-query -c xsettings -p /Gtk/FontName -n -t string -s "Inter 10" 2>/dev/null || true
+  xfconf-query -c xsettings -p /Gtk/DecorationLayout -n -t string -s "close,minimize,maximize:" 2>/dev/null || true
+
+  # Asztali ikon (TurulOS Megjelenés és Elrendezés) elhelyezése
+  DESKTOP_DIR="$(xdg-user-dir DESKTOP 2>/dev/null || echo "${HOME}/Asztal")"
+  mkdir -p "${DESKTOP_DIR}"
+  if [ -f /usr/share/applications/turulos-layout.desktop ]; then
+    cp -f /usr/share/applications/turulos-layout.desktop "${DESKTOP_DIR}/turulos-layout.desktop"
+    chmod +x "${DESKTOP_DIR}/turulos-layout.desktop"
+  fi
+
+  # Háttérkép érvényesítése minden monitorra
+  for p in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep '/last-image$'); do
+    xfconf-query -c xfce4-desktop -p "$p" -s "/usr/share/backgrounds/turulos/turulos-aurora.png" 2>/dev/null || true
+  done
+
+  mkdir -p "${HOME}/.config"
+  touch "${MARKER}"
+fi
+
+# Panel újraindítása a Picom elindítása után, hogy az RGBA áttetszőség és lekerekítés biztosan éljen
+sleep 0.4
+xfce4-panel -r >/dev/null 2>&1 &

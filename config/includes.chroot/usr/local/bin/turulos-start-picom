@@ -1,0 +1,12 @@
+#!/bin/bash
+CONF="${HOME}/.config/picom/picom.conf"
+[ -f "${CONF}" ] || CONF="/etc/skel/.config/picom/picom.conf"
+
+pkill -x picom 2>/dev/null || true
+sleep 0.1
+
+if picom --config "${CONF}" --backend glx --vsync -b 2>/dev/null; then
+  exit 0
+fi
+
+picom --config "${CONF}" --backend xrender --no-vsync -b 2>/dev/null || true

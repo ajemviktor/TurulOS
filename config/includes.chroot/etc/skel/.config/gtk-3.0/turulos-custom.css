@@ -1,0 +1,22 @@
+/* TurulOS dinamikusan állítható lekerekítés */
+window.xfce4-panel,
+.xfce4-panel {
+  border-radius: 14px;
+}
+
+#whiskermenu-window,
+menu,
+.menu,
+.context-menu,
+popover,
+popover.background,
+tooltip,
+tooltip.background {
+  border-radius: 14px;
+}
+
+button,
+entry,
+combobox button {
+  border-radius: 10px;
+}

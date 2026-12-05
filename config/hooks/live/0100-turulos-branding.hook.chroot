@@ -29,7 +29,7 @@ if [ -d "${GRUB_THEME_DIR}" ]; then
   printf '%s' '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#060916" fill-opacity="0.85"/></svg>' | rsvg-convert -w 8 -h 8 -o "${GRUB_THEME_DIR}/terminal_box_c.png"
 fi
 
-chmod +x /usr/local/bin/turulos-* 2>/dev/null || true
+chmod +x /usr/local/bin/* 2>/dev/null || true
 
 # TurulOS ikon renderelése a felső menüsávhoz
 if [ -f "/usr/share/icons/hicolor/scalable/apps/turulos-logo.svg" ]; then
@@ -39,13 +39,21 @@ if [ -f "/usr/share/icons/hicolor/scalable/apps/turulos-logo.svg" ]; then
   gtk-update-icon-cache -f /usr/share/icons/hicolor || true
 fi
 
-# 2. LightDM üveghatású lekerekített CSS hozzáadása az Orchis-Dark témához
-if [ -f /etc/lightdm/lightdm-gtk-greeter.css ] && [ -f /usr/share/themes/Orchis-Dark/gtk-3.0/gtk.css ]; then
-  cat /etc/lightdm/lightdm-gtk-greeter.css >> /usr/share/themes/Orchis-Dark/gtk-3.0/gtk.css
+# 2. Saját TurulOS-Dark téma létrehozása (GTK3 + LightDM + XFWM4 lekerekített ablakkeret)
+THEME_DIR="/usr/share/themes/TurulOS-Dark"
+mkdir -p "${THEME_DIR}"
+if [ -d /usr/share/themes/Orchis-Dark ]; then
+  cp -a /usr/share/themes/Orchis-Dark/* "${THEME_DIR}/"
+fi
+sed -i 's/Orchis-Dark/TurulOS-Dark/g' "${THEME_DIR}/index.theme" 2>/dev/null || true
+
+if [ -f /etc/lightdm/lightdm-gtk-greeter.css ] && [ -f "${THEME_DIR}/gtk-3.0/gtk.css" ]; then
+  cat /etc/lightdm/lightdm-gtk-greeter.css >> "${THEME_DIR}/gtk-3.0/gtk.css"
 fi
 
-# 3. Turul-Apple-Dark XFWM4 lekerekített ablakkeret + közlekedésilámpa-gombok generálása
-XFWM_DIR="/usr/share/themes/Turul-Apple-Dark/xfwm4"
+# 3. TurulOS-Dark XFWM4 lekerekített ablakkeret + közlekedésilámpa-gombok
+XFWM_DIR="${THEME_DIR}/xfwm4"
+rm -rf "${XFWM_DIR}"
 mkdir -p "${XFWM_DIR}"
 
 cat << 'EOF' > "${XFWM_DIR}/themerc"
@@ -75,42 +83,38 @@ render_svg() {
   printf '%s' "$svg" | rsvg-convert -w "$w" -h "$h" -o "${XFWM_DIR}/${out}"
 }
 
-# Címsorok (28px magas)
 for i in 1 2 3 4 5; do
-  render_svg "title-${i}-active.png" 4 28 '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="28"><rect width="4" height="28" fill="#1b1e2b"/><rect width="4" height="1" fill="#ffffff" fill-opacity="0.10"/></svg>'
-  render_svg "title-${i}-inactive.png" 4 28 '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="28"><rect width="4" height="28" fill="#151722"/><rect width="4" height="1" fill="#ffffff" fill-opacity="0.06"/></svg>'
+  render_svg "title-${i}-active.png" 4 28 '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="28"><rect width="4" height="28" fill="#181b28"/><rect width="4" height="1" fill="#ffffff" fill-opacity="0.12"/></svg>'
+  render_svg "title-${i}-inactive.png" 4 28 '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="28"><rect width="4" height="28" fill="#12141f"/><rect width="4" height="1" fill="#ffffff" fill-opacity="0.06"/></svg>'
 done
 
-# Lekerekített felső sarkok (12x28)
-render_svg "top-left-active.png" 12 28 '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="28"><path d="M12,0 H12 A12,12 0 0 0 0,12 V28 H12 Z" fill="#1b1e2b"/><path d="M0.5,12 A11.5,11.5 0 0 1 12,0.5" fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1"/></svg>'
-render_svg "top-right-active.png" 12 28 '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="28"><path d="M0,0 A12,12 0 0 1 12,12 V28 H0 Z" fill="#1b1e2b"/><path d="M0,0.5 A11.5,11.5 0 0 1 11.5,12" fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1"/></svg>'
-render_svg "top-left-inactive.png" 12 28 '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="28"><path d="M12,0 H12 A12,12 0 0 0 0,12 V28 H12 Z" fill="#151722"/><path d="M0.5,12 A11.5,11.5 0 0 1 12,0.5" fill="none" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1"/></svg>'
-render_svg "top-right-inactive.png" 12 28 '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="28"><path d="M0,0 A12,12 0 0 1 12,12 V28 H0 Z" fill="#151722"/><path d="M0,0.5 A11.5,11.5 0 0 1 11.5,12" fill="none" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1"/></svg>'
+render_svg "top-left-active.png" 14 28 '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="28"><path d="M14,0 H14 A14,14 0 0 0 0,14 V28 H14 Z" fill="#181b28"/><path d="M0.5,14 A13.5,13.5 0 0 1 14,0.5" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1"/></svg>'
+render_svg "top-right-active.png" 14 28 '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="28"><path d="M0,0 A14,14 0 0 1 14,14 V28 H0 Z" fill="#181b28"/><path d="M0,0.5 A13.5,13.5 0 0 1 13.5,14" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1"/></svg>'
+render_svg "top-left-inactive.png" 14 28 '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="28"><path d="M14,0 H14 A14,14 0 0 0 0,14 V28 H14 Z" fill="#12141f"/><path d="M0.5,14 A13.5,13.5 0 0 1 14,0.5" fill="none" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1"/></svg>'
+render_svg "top-right-inactive.png" 14 28 '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="28"><path d="M0,0 A14,14 0 0 1 14,14 V28 H0 Z" fill="#12141f"/><path d="M0,0.5 A13.5,13.5 0 0 1 13.5,14" fill="none" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1"/></svg>'
 
-# Vékony oldalsó és alsó keretek
-render_svg "left-active.png" 1 8 '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="8"><rect width="1" height="8" fill="#2e3346"/></svg>'
-render_svg "right-active.png" 1 8 '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="8"><rect width="1" height="8" fill="#2e3346"/></svg>'
-render_svg "bottom-active.png" 8 1 '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="1"><rect width="8" height="1" fill="#2e3346"/></svg>'
-render_svg "bottom-left-active.png" 4 4 '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#1b1e2b"/></svg>'
-render_svg "bottom-right-active.png" 4 4 '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#1b1e2b"/></svg>'
+render_svg "left-active.png" 1 8 '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="8"><rect width="1" height="8" fill="#2c3246"/></svg>'
+render_svg "right-active.png" 1 8 '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="8"><rect width="1" height="8" fill="#2c3246"/></svg>'
+render_svg "bottom-active.png" 8 1 '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="1"><rect width="8" height="1" fill="#2c3246"/></svg>'
+render_svg "bottom-left-active.png" 4 4 '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#181b28"/></svg>'
+render_svg "bottom-right-active.png" 4 4 '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#181b28"/></svg>'
 
-render_svg "left-inactive.png" 1 8 '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="8"><rect width="1" height="8" fill="#232736"/></svg>'
-render_svg "right-inactive.png" 1 8 '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="8"><rect width="1" height="8" fill="#232736"/></svg>'
-render_svg "bottom-inactive.png" 8 1 '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="1"><rect width="8" height="1" fill="#232736"/></svg>'
-render_svg "bottom-left-inactive.png" 4 4 '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#151722"/></svg>'
-render_svg "bottom-right-inactive.png" 4 4 '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#151722"/></svg>'
+render_svg "left-inactive.png" 1 8 '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="8"><rect width="1" height="8" fill="#212534"/></svg>'
+render_svg "right-inactive.png" 1 8 '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="8"><rect width="1" height="8" fill="#212534"/></svg>'
+render_svg "bottom-inactive.png" 8 1 '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="1"><rect width="8" height="1" fill="#212534"/></svg>'
+render_svg "bottom-left-inactive.png" 4 4 '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#12141f"/></svg>'
+render_svg "bottom-right-inactive.png" 4 4 '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#12141f"/></svg>'
 
-# Apple-stílusú gombok (20x28)
 make_btn() {
   local name="$1"
   local color="$2"
   local glyph="$3"
-  local bg_active="#1b1e2b"
-  local bg_inact="#151722"
+  local bg_active="#181b28"
+  local bg_inact="#12141f"
 
-  render_svg "${name}-active.png" 20 28 "<svg xmlns='http://www.w3.org/2000/svg' width='20' height='28'><rect width='20' height='28' fill='${bg_active}'/><rect width='20' height='1' fill='#ffffff' fill-opacity='0.10'/><circle cx='10' cy='14' r='6.5' fill='${color}'/></svg>"
-  render_svg "${name}-prelight.png" 20 28 "<svg xmlns='http://www.w3.org/2000/svg' width='20' height='28'><rect width='20' height='28' fill='${bg_active}'/><rect width='20' height='1' fill='#ffffff' fill-opacity='0.10'/><circle cx='10' cy='14' r='6.5' fill='${color}'/>${glyph}</svg>"
-  render_svg "${name}-pressed.png" 20 28 "<svg xmlns='http://www.w3.org/2000/svg' width='20' height='28'><rect width='20' height='28' fill='${bg_active}'/><rect width='20' height='1' fill='#ffffff' fill-opacity='0.10'/><circle cx='10' cy='14' r='6.5' fill='${color}' fill-opacity='0.75'/>${glyph}</svg>"
+  render_svg "${name}-active.png" 20 28 "<svg xmlns='http://www.w3.org/2000/svg' width='20' height='28'><rect width='20' height='28' fill='${bg_active}'/><rect width='20' height='1' fill='#ffffff' fill-opacity='0.12'/><circle cx='10' cy='14' r='6.5' fill='${color}'/></svg>"
+  render_svg "${name}-prelight.png" 20 28 "<svg xmlns='http://www.w3.org/2000/svg' width='20' height='28'><rect width='20' height='28' fill='${bg_active}'/><rect width='20' height='1' fill='#ffffff' fill-opacity='0.12'/><circle cx='10' cy='14' r='6.5' fill='${color}'/>${glyph}</svg>"
+  render_svg "${name}-pressed.png" 20 28 "<svg xmlns='http://www.w3.org/2000/svg' width='20' height='28'><rect width='20' height='28' fill='${bg_active}'/><rect width='20' height='1' fill='#ffffff' fill-opacity='0.12'/><circle cx='10' cy='14' r='6.5' fill='${color}' fill-opacity='0.75'/>${glyph}</svg>"
   render_svg "${name}-inactive.png" 20 28 "<svg xmlns='http://www.w3.org/2000/svg' width='20' height='28'><rect width='20' height='28' fill='${bg_inact}'/><rect width='20' height='1' fill='#ffffff' fill-opacity='0.06'/><circle cx='10' cy='14' r='6.5' fill='#3f4454'/></svg>"
 }
 
@@ -165,8 +169,12 @@ if ! grep -q "GTK_MODULES" /etc/environment 2>/dev/null; then
   echo 'GTK_MODULES="appmenu-gtk-module"' >> /etc/environment
 fi
 
-# 8. Alapértelmezett asztali elrendezés (Turul Dokk)
+# 8. Alapértelmezett asztali elrendezés (/etc/skel és /etc/xdg)
 mkdir -p /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml
 cp /usr/share/turulos/layouts/dokk/xfce4-panel.xml \
    /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml
 echo "dokk" > /etc/skel/.config/turulos-layout
+
+mkdir -p /etc/xdg/xfce4/xfconf/xfce-perchannel-xml
+cp -f /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/*.xml \
+      /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/

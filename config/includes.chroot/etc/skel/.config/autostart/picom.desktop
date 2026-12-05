@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Picom Compositor
-Exec=picom -b
+Name=TurulOS Session Init
+Exec=/usr/local/bin/turulos-session-init
 Hidden=false
 NoDisplay=true
 X-GNOME-Autostart-enabled=true

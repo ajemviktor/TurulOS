@@ -1,56 +1,52 @@
+@import url("turulos-custom.css");
+
 /* TurulOS egyedi Apple-ihletésű lekerekített GTK3 dizájn */
-
 @define-color turul_accent #38bdf8;
-@define-color turul_accent_dark #0284c7;
-@define-color turul_glass rgba(16, 20, 32, 0.80);
+@define-color turul_glass rgba(14, 18, 30, 0.84);
 
-/* Felső/alsó XFCE panel áttetsző sötét üveghatás */
+/* Lebegő lekerekített XFCE panel és tálca */
+window.xfce4-panel,
 .xfce4-panel {
   background-color: @turul_glass;
   color: #f1f5f9;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 .xfce4-panel button {
   border-radius: 9px;
-  margin: 2px 3px;
-  padding: 2px 8px;
-  transition: background-color 160ms ease;
+  margin: 3px 3px;
+  padding: 2px 9px;
+  transition: background-color 150ms ease;
 }
 
 .xfce4-panel button:hover {
-  background-color: rgba(255, 255, 255, 0.13);
+  background-color: rgba(255, 255, 255, 0.14);
 }
 
 .xfce4-panel button:checked {
-  background-color: rgba(56, 189, 248, 0.24);
+  background-color: rgba(56, 189, 248, 0.28);
   color: #ffffff;
 }
 
 /* Whisker menü lekerekített kártya */
 #whiskermenu-window {
-  background-color: rgba(18, 22, 35, 0.94);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 16px;
+  background-color: rgba(16, 20, 32, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.16);
 }
 
 #whiskermenu-window entry {
   border-radius: 999px;
   padding: 7px 14px;
   background-color: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-#whiskermenu-window button {
-  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 #whiskermenu-window treeview:selected {
   border-radius: 9px;
-  background-color: rgba(56, 189, 248, 0.25);
+  background-color: rgba(56, 189, 248, 0.28);
 }
 
-/* Menük, popoverek, tooltipok és Thunar lekerekítése */
+/* Menük, popoverek és tooltipok */
 menu,
 .menu,
 .context-menu,
@@ -58,33 +54,41 @@ popover,
 popover.background,
 tooltip,
 tooltip.background {
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background-color: rgba(18, 22, 35, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 menu menuitem,
 .menu menuitem {
   border-radius: 8px;
   margin: 2px 5px;
-  padding: 5px 8px;
+  padding: 5px 10px;
 }
 
-button,
-entry,
-combobox button {
+/* Asztali ikonok lekerekített kijelölése */
+XfdesktopIconView.view {
+  background: transparent;
+  color: #f8fafc;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+}
+
+XfdesktopIconView.view:selected,
+XfdesktopIconView.view:active {
+  background-color: rgba(56, 189, 248, 0.35);
   border-radius: 10px;
 }
 
+/* Modern görgetősáv */
 scrollbar slider {
   border-radius: 999px;
   min-width: 7px;
   min-height: 7px;
 }
 
-/* GTK3 CSD fejlécsáv és Apple-stílusú ablakgombok */
+/* GTK3 CSD fejlécsáv és Apple-stílusú gombok */
 headerbar {
-  border-top-left-radius: 12px;
-  border-top-right-radius: 12px;
+  border-top-left-radius: 14px;
+  border-top-right-radius: 14px;
 }
 
 headerbar button.titlebutton.close,
