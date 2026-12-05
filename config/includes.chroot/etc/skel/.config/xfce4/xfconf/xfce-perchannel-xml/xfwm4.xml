@@ -14,5 +14,9 @@
     <property name="snap_to_border" type="bool" value="true"/>
     <property name="snap_to_windows" type="bool" value="true"/>
     <property name="tile_on_move" type="bool" value="true"/>
+    <property name="cycle_tabwin_mode" type="int" value="1"/>
+    <property name="cycle_draw_frame" type="bool" value="true"/>
+    <property name="cycle_preview" type="bool" value="true"/>
+    <property name="cycle_apps_only" type="bool" value="false"/>
   </property>
 </channel>

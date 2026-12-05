@@ -1,23 +1,23 @@
 @import url("turulos-custom.css");
 
-/* TurulOS egyedi Apple-ihletésű lekerekített GTK3 dizájn */
+/* TurulOS egyedi Obszidián & Aurora GTK3 dizájn */
 @define-color turul_accent #38bdf8;
-@define-color turul_glass rgba(14, 18, 30, 0.84);
+@define-color turul_glass rgba(10, 14, 24, 0.86);
 
-/* Teljes szélességű, letisztult üveghatású XFCE panel és tálca */
+/* Teljes szélességű, letisztult üveghatású tálca és felső menüsáv */
 window.xfce4-panel,
 .xfce4-panel {
   background-color: @turul_glass;
   color: #f1f5f9;
-  border-top: 1px solid rgba(255, 255, 255, 0.10);
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
   border-bottom: 1px solid rgba(255, 255, 255, 0.10);
   border-radius: 0px;
 }
 
 .xfce4-panel button {
-  border-radius: 9px;
+  border-radius: 10px;
   margin: 3px 3px;
-  padding: 2px 9px;
+  padding: 2px 8px;
   transition: background-color 150ms ease;
 }
 
@@ -26,26 +26,68 @@ window.xfce4-panel,
 }
 
 .xfce4-panel button:checked {
-  background-color: rgba(56, 189, 248, 0.28);
+  background-color: rgba(56, 189, 248, 0.24);
   color: #ffffff;
 }
 
-/* Whisker menü lekerekített kártya */
+/* Tálca jobb széli Asztal megjelenítése gomb */
+#showdesktop-button {
+  min-width: 10px;
+  padding: 0 4px;
+  margin: 4px 2px 4px 6px;
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 6px;
+}
+
+/* Whisker Start menü (Rács nézet) */
 #whiskermenu-window {
-  background-color: rgba(16, 20, 32, 0.94);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  background-color: rgba(12, 16, 28, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.15);
 }
 
 #whiskermenu-window entry {
   border-radius: 999px;
-  padding: 7px 14px;
+  padding: 8px 14px;
   background-color: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
+#whiskermenu-window iconview,
+#whiskermenu-window treeview {
+  background-color: transparent;
+}
+
+#whiskermenu-window iconview:selected,
 #whiskermenu-window treeview:selected {
-  border-radius: 9px;
-  background-color: rgba(56, 189, 248, 0.28);
+  border-radius: 12px;
+  background-color: rgba(56, 189, 248, 0.26);
+}
+
+/* Alt+Tab ablakváltó rács */
+#xfwm4-tabwin {
+  background-color: rgba(12, 16, 28, 0.92);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 18px;
+  padding: 12px;
+}
+
+#xfwm4-tabwin button {
+  border-radius: 12px;
+  padding: 8px;
+}
+
+#xfwm4-tabwin button:checked,
+#xfwm4-tabwin button:selected {
+  background-color: rgba(56, 189, 248, 0.25);
+  border: 1px solid rgba(56, 189, 248, 0.65);
+}
+
+/* Értesítések (xfce4-notifyd) */
+#XfceNotifyWindow {
+  background-color: rgba(12, 16, 28, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 14px;
+  color: #f8fafc;
 }
 
 /* Menük, popoverek és tooltipok */
@@ -56,7 +98,7 @@ popover,
 popover.background,
 tooltip,
 tooltip.background {
-  background-color: rgba(18, 22, 35, 0.95);
+  background-color: rgba(14, 18, 30, 0.95);
   border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
@@ -67,7 +109,7 @@ menu menuitem,
   padding: 5px 10px;
 }
 
-/* Asztali ikonok és kijelölő téglalap (áttetsző üveghatás) */
+/* Asztali ikonok és kijelölő téglalap */
 XfdesktopIconView.view {
   background: transparent;
   color: #f8fafc;

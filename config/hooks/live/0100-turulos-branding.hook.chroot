@@ -150,7 +150,7 @@ make_win_btn "maximize" "#334155" "<rect x='9.5' y='10.5' width='7' height='7' r
 make_win_btn "maximize-toggled" "#334155" "<rect x='10' y='10' width='6' height='6' rx='1.2' fill='none' stroke='#e2e8f0' stroke-width='1.4'/>" "<rect x='10' y='10' width='6' height='6' rx='1.2' fill='none' stroke='#64748b' stroke-width='1.4'/>"
 make_win_btn "menu" "#334155" "<circle cx='13' cy='14' r='2' fill='#e2e8f0'/>" "<circle cx='13' cy='14' r='2' fill='#64748b'/>"
 
-# 4. Rendszernév átírása TurulOS-re (/etc/os-release, /etc/issue, hostname)
+# 4. Rendszernév átírása TurulOS-re (/etc/os-release, /etc/lsb-release, /etc/issue, /etc/motd, hostname)
 cat << 'EOF' > /etc/os-release
 PRETTY_NAME="TurulOS 1.0 (Trixie)"
 NAME="TurulOS"
@@ -162,12 +162,23 @@ ID_LIKE=debian
 HOME_URL="https://github.com/ajemviktor/TurulOS"
 EOF
 
+cat << 'EOF' > /etc/lsb-release
+DISTRIB_ID=TurulOS
+DISTRIB_RELEASE=1.0
+DISTRIB_CODENAME=trixie
+DISTRIB_DESCRIPTION="TurulOS 1.0"
+EOF
+
 echo "turulos" > /etc/hostname
 sed -i 's/127.0.1.1.*/127.0.1.1\tturulos/' /etc/hosts || true
 
 cat << 'EOF' > /etc/issue
 TurulOS 1.0 \n \l
 
+EOF
+
+cat << 'EOF' > /etc/motd
+Üdvözöl a TurulOS 1.0!
 EOF
 
 # 5. Magyar nyelv és billentyűzet alapértelmezetté tétele
@@ -205,3 +216,20 @@ mkdir -p /etc/xdg/xfce4/xfconf/xfce-perchannel-xml /etc/xdg/xfce4/panel
 cp -f /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/*.xml \
       /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/
 cp -f /etc/skel/.config/xfce4/panel/whiskermenu-1.rc /etc/xdg/xfce4/panel/whiskermenu-1.rc
+cp -f /etc/skel/.config/xfce4/panel/docklike-2.rc /etc/xdg/xfce4/panel/docklike.rc
+
+# 9. RAM-, CPU- és 32 GB tárhely-optimalizáció
+if [ -f /etc/xdg/autostart/org.gnome.Software.desktop ]; then
+  sed -i '/^Hidden=/d;/^X-GNOME-Autostart-enabled=/d' /etc/xdg/autostart/org.gnome.Software.desktop
+  printf '\nHidden=true\nX-GNOME-Autostart-enabled=false\n' >> /etc/xdg/autostart/org.gnome.Software.desktop
+fi
+
+systemctl disable ModemManager.service 2>/dev/null || true
+systemctl disable cups-browsed.service 2>/dev/null || true
+systemctl enable earlyoom.service 2>/dev/null || true
+systemctl enable thermald.service 2>/dev/null || true
+systemctl enable tlp.service 2>/dev/null || true
+systemctl enable fstrim.timer 2>/dev/null || true
+
+apt-get autoremove --purge -y >/dev/null 2>&1 || true
+apt-get clean >/dev/null 2>&1 || true

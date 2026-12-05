@@ -265,6 +265,17 @@ def apply_sizes(
         check=False,
     )
 
+    # Docklike ikonméret szinkronizálása az alsó tálca magasságával
+    docklike_rc = os.path.expanduser("~/.config/xfce4/panel/docklike-2.rc")
+    if os.path.isfile(docklike_rc):
+        icon_px = max(16, min(48, dock_or_taskbar_size - 16))
+        with open(docklike_rc, "r", encoding="utf-8") as f:
+            dtxt = f.read()
+        dtxt, dn = re.subn(r"^iconSize\s*=\s*\d+", f"iconSize={icon_px}", dtxt, flags=re.MULTILINE)
+        if dn > 0:
+            with open(docklike_rc, "w", encoding="utf-8") as f:
+                f.write(dtxt)
+
     plank_path = "net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/"
     subprocess.run(["gsettings", "set", plank_path, "icon-size", str(dock_or_taskbar_size)], check=False)
     subprocess.run(["gsettings", "set", plank_path, "zoom-enabled", "true" if zoom_pct > 100 else "false"], check=False)
@@ -389,7 +400,7 @@ class LayoutWindow(Gtk.Window):
             grid.attach(scale, 1, row, 1, 1)
             return scale
 
-        cur_dock = get_plank_int("icon-size", 40) if self.current_layout == "dokk" else get_xfconf_int("xfce4-panel", "/panels/panel-1/size", 36)
+        cur_dock = get_plank_int("icon-size", 40) if self.current_layout == "dokk" else get_xfconf_int("xfce4-panel", "/panels/panel-1/size", 42)
         cur_top = get_xfconf_int("xfce4-panel", "/panels/panel-1/size", 28) if self.current_layout == "dokk" else 28
         cur_len = get_xfconf_int("xfce4-panel", "/panels/panel-1/length", 100)
         cur_zoom = get_plank_int("zoom-percent", 145)
