@@ -1,18 +1,20 @@
 #!/bin/bash
-# TurulOS munkamenet-indító: Picom kompozitor, panel RGBA újraindítás, dokk és asztali ikonok
+# TurulOS munkamenet-indító: Picom kompozitor, kompakt alapbeállítások és panel/dokk szinkron
 
 /usr/local/bin/turulos-start-picom
 
-MARKER="${HOME}/.config/.turulos-v4-init"
+MARKER="${HOME}/.config/.turulos-v5-init"
 if [ ! -f "${MARKER}" ]; then
   xfconf-query -c xfwm4 -p /general/use_compositing -n -t bool -s false 2>/dev/null || true
-  xfconf-query -c xfwm4 -p /general/theme -n -t string -s "TurulOS-Dark" 2>/dev/null || true
-  xfconf-query -c xfwm4 -p /general/button_layout -n -t string -s "CHM|" 2>/dev/null || true
-  xfconf-query -c xsettings -p /Net/ThemeName -n -t string -s "TurulOS-Dark" 2>/dev/null || true
+  xfconf-query -c xfwm4 -p /general/theme -n -t string -s "TurulOS-Klasszikus" 2>/dev/null || true
+  xfconf-query -c xfwm4 -p /general/button_layout -n -t string -s "|HMC" 2>/dev/null || true
+  xfconf-query -c xfwm4 -p /general/title_font -n -t string -s "Inter Semi-Bold 9" 2>/dev/null || true
+  xfconf-query -c xsettings -p /Net/ThemeName -n -t string -s "TurulOS-Klasszikus" 2>/dev/null || true
   xfconf-query -c xsettings -p /Net/IconThemeName -n -t string -s "Papirus-Dark" 2>/dev/null || true
   xfconf-query -c xsettings -p /Gtk/CursorThemeName -n -t string -s "Bibata-Modern-Classic" 2>/dev/null || true
-  xfconf-query -c xsettings -p /Gtk/FontName -n -t string -s "Inter 10" 2>/dev/null || true
-  xfconf-query -c xsettings -p /Gtk/DecorationLayout -n -t string -s "close,minimize,maximize:" 2>/dev/null || true
+  xfconf-query -c xsettings -p /Gtk/FontName -n -t string -s "Inter 9" 2>/dev/null || true
+  xfconf-query -c xsettings -p /Gtk/DecorationLayout -n -t string -s "menu:minimize,maximize,close" 2>/dev/null || true
+  xfconf-query -c xfce4-desktop -p /desktop-icons/icon-size -n -t uint -s 32 2>/dev/null || true
 
   DESKTOP_DIR="$(xdg-user-dir DESKTOP 2>/dev/null || echo "${HOME}/Asztal")"
   mkdir -p "${DESKTOP_DIR}"
@@ -29,7 +31,6 @@ if [ ! -f "${MARKER}" ]; then
   touch "${MARKER}"
 fi
 
-# Biztosítjuk, hogy a felső/alsó panel elindult és újracsatlakozik a Picomhoz
 PANEL_UP=0
 for i in $(seq 1 15); do
   if pgrep -x xfce4-panel >/dev/null 2>&1; then
@@ -45,8 +46,7 @@ else
   xfce4-panel >/dev/null 2>&1 &
 fi
 
-# Dokk indítása ha Turul Dokk mód van aktív
-LAYOUT="dokk"
+LAYOUT="klasszikus"
 [ -f "${HOME}/.config/turulos-layout" ] && LAYOUT="$(cat "${HOME}/.config/turulos-layout")"
 if [ "${LAYOUT}" = "dokk" ] && ! pgrep -x plank >/dev/null 2>&1; then
   /usr/local/bin/turulos-plank-start >/dev/null 2>&1 &

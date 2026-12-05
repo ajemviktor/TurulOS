@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <channel name="xfwm4" version="1.0">
   <property name="general" type="empty">
-    <property name="theme" type="string" value="TurulOS-Dark"/>
-    <property name="title_font" type="string" value="Inter Semi-Bold 10"/>
-    <property name="button_layout" type="string" value="CHM|"/>
+    <property name="theme" type="string" value="TurulOS-Klasszikus"/>
+    <property name="title_font" type="string" value="Inter Semi-Bold 9"/>
+    <property name="button_layout" type="string" value="|HMC"/>
     <property name="workspace_count" type="int" value="4"/>
     <property name="use_compositing" type="bool" value="false"/>
     <property name="frame_opacity" type="int" value="100"/>

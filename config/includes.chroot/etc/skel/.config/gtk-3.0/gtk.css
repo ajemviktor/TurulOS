@@ -65,7 +65,7 @@ menu menuitem,
   padding: 5px 10px;
 }
 
-/* Asztali ikonok lekerekített kijelölése */
+/* Asztali ikonok és kijelölő téglalap (áttetsző üveghatás) */
 XfdesktopIconView.view {
   background: transparent;
   color: #f8fafc;
@@ -74,8 +74,16 @@ XfdesktopIconView.view {
 
 XfdesktopIconView.view:selected,
 XfdesktopIconView.view:active {
-  background-color: rgba(56, 189, 248, 0.35);
-  border-radius: 10px;
+  background-color: rgba(56, 189, 248, 0.26);
+  border-radius: 8px;
+}
+
+XfdesktopIconView.view .rubberband,
+.rubberband,
+rubberband {
+  background-color: rgba(56, 189, 248, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.72);
+  border-radius: 6px;
 }
 
 /* Modern görgetősáv */
@@ -85,7 +93,7 @@ scrollbar slider {
   min-height: 7px;
 }
 
-/* GTK3 CSD fejlécsáv és Apple-stílusú gombok */
+/* GTK3 CSD fejlécsáv */
 headerbar {
   border-top-left-radius: 14px;
   border-top-right-radius: 14px;
@@ -98,36 +106,4 @@ window.fullscreen headerbar,
 .maximized,
 .fullscreen {
   border-radius: 0;
-}
-
-headerbar button.titlebutton.close,
-headerbar button.titlebutton.minimize,
-headerbar button.titlebutton.maximize {
-  min-width: 14px;
-  min-height: 14px;
-  padding: 0;
-  margin: 0 4px;
-  border-radius: 999px;
-  color: transparent;
-}
-
-headerbar button.titlebutton.close {
-  background-color: #ff5f57;
-}
-headerbar button.titlebutton.close:hover {
-  color: #4c0002;
-}
-
-headerbar button.titlebutton.minimize {
-  background-color: #febc2e;
-}
-headerbar button.titlebutton.minimize:hover {
-  color: #5a3e00;
-}
-
-headerbar button.titlebutton.maximize {
-  background-color: #28c840;
-}
-headerbar button.titlebutton.maximize:hover {
-  color: #004d0c;
 }

@@ -22,21 +22,23 @@ GTK_CUSTOM_CSS = os.path.expanduser("~/.config/gtk-3.0/turulos-custom.css")
 STATE_FILE = os.path.expanduser("~/.config/turulos-layout")
 
 LAYOUTS = {
-    "dokk": {
-        "title": "Turul Dokk",
-        "subtitle": "Apple-ihletésű elrendezés",
-        "desc": "Lebegő lekerekített felső menüsáv globális menüvel, alul üveghatású zoomolós dokk és bal oldali ablakgombok.",
-        "button_layout": "CHM|",
-        "gtk_layout": "close,minimize,maximize:",
-        "use_plank": True,
-    },
     "klasszikus": {
         "title": "Turul Klasszikus",
-        "subtitle": "Modern lebegő tálcás elrendezés",
-        "desc": "Lekerekített lebegő alsó tálca bal oldali menüvel, ablaklistával és jobb oldali ablakgombokkal.",
+        "subtitle": "Windows-stílusú modern elrendezés (Alapértelmezett)",
+        "desc": "Kompakt lebegő lekerekített alsó tálca bal oldali Turul Start menüvel, ablaklistával és jobb oldali ablakgombokkal.",
+        "theme": "TurulOS-Klasszikus",
         "button_layout": "|HMC",
         "gtk_layout": "menu:minimize,maximize,close",
         "use_plank": False,
+    },
+    "dokk": {
+        "title": "Turul Dokk",
+        "subtitle": "Apple-ihletésű elrendezés",
+        "desc": "Lebegő lekerekített felső menüsáv, alul üveghatású zoomolós dokk és bal oldali közlekedésilámpa-gombok.",
+        "theme": "TurulOS-Dark",
+        "button_layout": "CHM|",
+        "gtk_layout": "close,minimize,maximize:",
+        "use_plank": True,
     },
 }
 
@@ -77,7 +79,7 @@ def get_current_layout() -> str:
             val = f.read().strip()
             if val in LAYOUTS:
                 return val
-    return "dokk"
+    return "klasszikus"
 
 
 def get_plank_int(key: str, default: int) -> int:
@@ -126,7 +128,7 @@ def get_corner_radius() -> int:
 def get_font_size() -> int:
     out = run_out(["xfconf-query", "-c", "xsettings", "-p", "/Gtk/FontName"])
     m = re.search(r"(\d+)\s*$", out)
-    return int(m.group(1)) if m else 10
+    return int(m.group(1)) if m else 9
 
 
 def get_current_wallpaper() -> str:
@@ -166,6 +168,14 @@ def apply_layout(layout_id: str) -> None:
 
     shutil.copy2(src_xml, dst_xml)
 
+    subprocess.run(
+        ["xfconf-query", "-c", "xfwm4", "-p", "/general/theme", "-n", "-t", "string", "-s", cfg["theme"]],
+        check=False,
+    )
+    subprocess.run(
+        ["xfconf-query", "-c", "xsettings", "-p", "/Net/ThemeName", "-n", "-t", "string", "-s", cfg["theme"]],
+        check=False,
+    )
     subprocess.run(
         ["xfconf-query", "-c", "xfwm4", "-p", "/general/button_layout", "-n", "-t", "string", "-s", cfg["button_layout"]],
         check=False,
@@ -351,12 +361,12 @@ class LayoutWindow(Gtk.Window):
             grid.attach(scale, 1, row, 1, 1)
             return scale
 
-        cur_dock = get_plank_int("icon-size", 44) if self.current_layout == "dokk" else get_xfconf_int("xfce4-panel", "/panels/panel-1/size", 44)
-        cur_top = get_xfconf_int("xfce4-panel", "/panels/panel-1/size", 30) if self.current_layout == "dokk" else 30
-        cur_len = get_xfconf_int("xfce4-panel", "/panels/panel-1/length", 96)
+        cur_dock = get_plank_int("icon-size", 40) if self.current_layout == "dokk" else get_xfconf_int("xfce4-panel", "/panels/panel-1/size", 36)
+        cur_top = get_xfconf_int("xfce4-panel", "/panels/panel-1/size", 28) if self.current_layout == "dokk" else 28
+        cur_len = get_xfconf_int("xfce4-panel", "/panels/panel-1/length", 98)
         cur_zoom = get_plank_int("zoom-percent", 145)
         cur_hide = get_plank_str("hide-mode", "none") != "none"
-        cur_desktop_icon = get_xfconf_int("xfce4-desktop", "/desktop-icons/icon-size", 44)
+        cur_desktop_icon = get_xfconf_int("xfce4-desktop", "/desktop-icons/icon-size", 32)
 
         self.dock_scale = add_slider(0, "Dokk / Alsó tálca mérete (px):", 28, 72, 2, cur_dock)
         self.len_scale = add_slider(1, "Panel / Tálca szélessége (%):", 65, 100, 1, cur_len)

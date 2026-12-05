@@ -1,0 +1,4 @@
+# TurulOS Picom indítása még az XFCE session előtt, hogy az xfwm4/xfdesktop/panel RGBA átlátszóság azonnal éljen
+if [ -x /usr/local/bin/turulos-start-picom ] && [ -n "$DISPLAY" ]; then
+  /usr/local/bin/turulos-start-picom
+fi

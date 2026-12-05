@@ -1,5 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <g fill="none" stroke="#f1f5f9" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
-    <polygon points="32,8 38,24 58,15 44,30 53,40 38,37 32,56 26,37 11,40 20,30 6,15 26,24" fill="#38bdf8" fill-opacity="0.25"/>
+  <defs>
+    <linearGradient id="tgrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="16" fill="#0f172a" stroke="url(#tgrad)" stroke-width="2.5"/>
+  <g fill="none" stroke="url(#tgrad)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <polygon points="32,14 37,25 51,19 41,30 47,38 36,36 32,50 28,36 17,38 23,30 13,19 27,25" fill="#38bdf8" fill-opacity="0.22"/>
   </g>
 </svg>
