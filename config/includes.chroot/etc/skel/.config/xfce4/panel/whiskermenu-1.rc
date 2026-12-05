@@ -11,4 +11,4 @@ category-icon-size=1
 menu-width=460
 menu-height=520
 menu-opacity=95
-favorites=firefox-esr.desktop,thunar.desktop,xfce4-terminal.desktop,turulos-layout.desktop,xfce-settings-manager.desktop
+favorites=firefox-esr.desktop,thunar.desktop,xfce4-terminal.desktop,org.gnome.Software.desktop,turulos-layout.desktop,xfce-settings-manager.desktop

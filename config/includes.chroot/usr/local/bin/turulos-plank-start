@@ -1,14 +1,22 @@
 #!/bin/bash
-MARKER="${HOME}/.config/.turulos-plank-init"
+# Várakozás a kompozitorra, hogy a Plank áttetsző lekerekített dokkja biztosan megjelenjen
+for i in $(seq 1 20); do
+  if pgrep -x picom >/dev/null 2>&1; then
+    break
+  fi
+  sleep 0.3
+done
+
+MARKER="${HOME}/.config/.turulos-plank-v2-init"
 if [ ! -f "${MARKER}" ]; then
   gsettings set net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/ theme 'TurulGlass' || true
   gsettings set net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/ icon-size 44 || true
   gsettings set net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/ zoom-enabled true || true
   gsettings set net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/ zoom-percent 145 || true
-  gsettings set net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/ hide-mode 'intelligent' || true
+  gsettings set net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/ hide-mode 'none' || true
   gsettings set net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/ position 'bottom' || true
   gsettings set net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/ alignment 'center' || true
-  gsettings set net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/ dock-items "['firefox-esr.dockitem', 'thunar.dockitem', 'xfce4-terminal.dockitem', 'libreoffice-writer.dockitem', 'gimp.dockitem', 'vlc.dockitem', 'turulos-layout.dockitem', 'xfce-settings-manager.dockitem']" || true
+  gsettings set net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/ dock-items "['firefox-esr.dockitem', 'thunar.dockitem', 'xfce4-terminal.dockitem', 'org.gnome.Software.dockitem', 'libreoffice-writer.dockitem', 'gimp.dockitem', 'vlc.dockitem', 'turulos-layout.dockitem', 'xfce-settings-manager.dockitem']" || true
   mkdir -p "${HOME}/.config"
   touch "${MARKER}"
 fi

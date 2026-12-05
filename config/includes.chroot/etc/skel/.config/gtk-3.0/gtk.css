@@ -91,6 +91,15 @@ headerbar {
   border-top-right-radius: 14px;
 }
 
+window.maximized,
+window.maximized headerbar,
+window.fullscreen,
+window.fullscreen headerbar,
+.maximized,
+.fullscreen {
+  border-radius: 0;
+}
+
 headerbar button.titlebutton.close,
 headerbar button.titlebutton.minimize,
 headerbar button.titlebutton.maximize {

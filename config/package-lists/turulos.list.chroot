@@ -8,16 +8,21 @@ locales
 keyboard-configuration
 console-setup
 
-# Hardver kompatibilitás (Celeron N3350, Intel HD 500, régebbi Wi-Fi/LAN)
+# Hardver kompatibilitás (Celeron N3350, Intel HD 500, NVIDIA GT 1030, Wi-Fi/LAN)
 firmware-linux
 firmware-linux-nonfree
+firmware-misc-nonfree
 firmware-iwlwifi
 firmware-realtek
 firmware-atheros
 intel-microcode
 xserver-xorg-video-intel
 mesa-vulkan-drivers
+mesa-utils
 va-driver-all
+pciutils
+usbutils
+nvidia-detect
 
 # Asztali környezet (XFCE4 + LightDM)
 xfce4
@@ -67,8 +72,12 @@ vlc
 gimp
 mousepad
 xfce4-terminal
+xfce4-screenshooter
 thunar-archive-plugin
 file-roller
+gnome-software
+gnome-software-plugin-flatpak
+flatpak
 
 # TurulOS Elrendezés-váltó GUI függőségek
 python3

@@ -1,9 +1,9 @@
 #!/bin/bash
-# TurulOS munkamenet-indító: biztosítja a Picom lekerekítést, az RGBA panelt, a dokkot és az asztali ikont
+# TurulOS munkamenet-indító: Picom kompozitor, panel RGBA újraindítás, dokk és asztali ikonok
 
 /usr/local/bin/turulos-start-picom
 
-MARKER="${HOME}/.config/.turulos-v3-init"
+MARKER="${HOME}/.config/.turulos-v4-init"
 if [ ! -f "${MARKER}" ]; then
   xfconf-query -c xfwm4 -p /general/use_compositing -n -t bool -s false 2>/dev/null || true
   xfconf-query -c xfwm4 -p /general/theme -n -t string -s "TurulOS-Dark" 2>/dev/null || true
@@ -14,7 +14,6 @@ if [ ! -f "${MARKER}" ]; then
   xfconf-query -c xsettings -p /Gtk/FontName -n -t string -s "Inter 10" 2>/dev/null || true
   xfconf-query -c xsettings -p /Gtk/DecorationLayout -n -t string -s "close,minimize,maximize:" 2>/dev/null || true
 
-  # Asztali ikon (TurulOS Megjelenés és Elrendezés) elhelyezése
   DESKTOP_DIR="$(xdg-user-dir DESKTOP 2>/dev/null || echo "${HOME}/Asztal")"
   mkdir -p "${DESKTOP_DIR}"
   if [ -f /usr/share/applications/turulos-layout.desktop ]; then
@@ -22,7 +21,6 @@ if [ ! -f "${MARKER}" ]; then
     chmod +x "${DESKTOP_DIR}/turulos-layout.desktop"
   fi
 
-  # Háttérkép érvényesítése minden monitorra
   for p in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep '/last-image$'); do
     xfconf-query -c xfce4-desktop -p "$p" -s "/usr/share/backgrounds/turulos/turulos-aurora.png" 2>/dev/null || true
   done
@@ -31,6 +29,25 @@ if [ ! -f "${MARKER}" ]; then
   touch "${MARKER}"
 fi
 
-# Panel újraindítása a Picom elindítása után, hogy az RGBA áttetszőség és lekerekítés biztosan éljen
-sleep 0.4
-xfce4-panel -r >/dev/null 2>&1 &
+# Biztosítjuk, hogy a felső/alsó panel elindult és újracsatlakozik a Picomhoz
+PANEL_UP=0
+for i in $(seq 1 15); do
+  if pgrep -x xfce4-panel >/dev/null 2>&1; then
+    PANEL_UP=1
+    break
+  fi
+  sleep 0.3
+done
+
+if [ "${PANEL_UP}" -eq 1 ]; then
+  xfce4-panel -r >/dev/null 2>&1 &
+else
+  xfce4-panel >/dev/null 2>&1 &
+fi
+
+# Dokk indítása ha Turul Dokk mód van aktív
+LAYOUT="dokk"
+[ -f "${HOME}/.config/turulos-layout" ] && LAYOUT="$(cat "${HOME}/.config/turulos-layout")"
+if [ "${LAYOUT}" = "dokk" ] && ! pgrep -x plank >/dev/null 2>&1; then
+  /usr/local/bin/turulos-plank-start >/dev/null 2>&1 &
+fi

@@ -117,7 +117,7 @@ def get_xfconf_bool(channel: str, prop: str, default: bool) -> bool:
 def get_corner_radius() -> int:
     if os.path.isfile(PICOM_CONF):
         with open(PICOM_CONF, "r", encoding="utf-8") as f:
-            m = re.search(r"^\s*corner-radius\s*=\s*(\d+)\s*;", f.read(), re.MULTILINE)
+            m = re.search(r"^corner-radius\s*=\s*(\d+)\s*;", f.read(), re.MULTILINE)
             if m:
                 return int(m.group(1))
     return 14
@@ -250,7 +250,7 @@ def apply_sizes(
     if os.path.isfile(PICOM_CONF):
         with open(PICOM_CONF, "r", encoding="utf-8") as f:
             txt = f.read()
-    new_txt, n = re.subn(r"^\s*corner-radius\s*=\s*\d+\s*;", f"corner-radius = {corner_radius};", txt, flags=re.MULTILINE)
+    new_txt, n = re.subn(r"^corner-radius\s*=\s*\d+\s*;", f"corner-radius = {corner_radius};", txt, count=1, flags=re.MULTILINE)
     if n == 0:
         new_txt = f"corner-radius = {corner_radius};\n" + txt
     with open(PICOM_CONF, "w", encoding="utf-8") as f:
@@ -355,7 +355,7 @@ class LayoutWindow(Gtk.Window):
         cur_top = get_xfconf_int("xfce4-panel", "/panels/panel-1/size", 30) if self.current_layout == "dokk" else 30
         cur_len = get_xfconf_int("xfce4-panel", "/panels/panel-1/length", 96)
         cur_zoom = get_plank_int("zoom-percent", 145)
-        cur_hide = get_plank_str("hide-mode", "intelligent") != "none"
+        cur_hide = get_plank_str("hide-mode", "none") != "none"
         cur_desktop_icon = get_xfconf_int("xfce4-desktop", "/desktop-icons/icon-size", 44)
 
         self.dock_scale = add_slider(0, "Dokk / Alsó tálca mérete (px):", 28, 72, 2, cur_dock)
