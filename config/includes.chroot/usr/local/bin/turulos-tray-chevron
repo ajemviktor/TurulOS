@@ -1,0 +1,4 @@
+#!/bin/bash
+printf '%s\n' "<txt><span font_desc='Inter Bold 10' foreground='#cbd5e1'> ⌃ </span></txt>"
+printf '%s\n' "<txtclick>/usr/local/bin/turulos-tray-drawer</txtclick>"
+printf '%s\n' "<tool>Rejtett ikonok (Bluetooth, Hálózat, Rendszer)</tool>"

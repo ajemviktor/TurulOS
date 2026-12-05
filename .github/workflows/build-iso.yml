@@ -16,6 +16,22 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Install TurulOS modern squircle icon theme (WhiteSur base)
+        run: |
+          python3 -m py_compile \
+            config/includes.chroot/usr/local/bin/turulos-spotlight \
+            config/includes.chroot/usr/local/bin/turulos-calendar \
+            config/includes.chroot/usr/local/bin/turulos-dockbar \
+            config/includes.chroot/usr/local/bin/turulos-tray-drawer \
+            config/includes.chroot/usr/local/bin/turulos-layout
+          git clone --depth 1 https://github.com/vinceliuice/WhiteSur-icon-theme.git /tmp/whitesur-icons
+          sed -i 's/gtk-update-icon-cache/true/g' /tmp/whitesur-icons/install.sh
+          bash /tmp/whitesur-icons/install.sh \
+            -d "${{ github.workspace }}/config/includes.chroot/usr/share/icons" \
+            -n TurulOS-Icons -a -b -t default
+          rm -rf "${{ github.workspace }}/config/includes.chroot/usr/share/icons/TurulOS-Icons-light"
+          rm -rf /tmp/whitesur-icons
+
       - name: Build TurulOS ISO inside Debian Trixie container
         run: |
           docker run --rm --privileged -v "${{ github.workspace }}:/work" -w /work debian:trixie bash -c "

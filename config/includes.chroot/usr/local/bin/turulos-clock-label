@@ -1,0 +1,13 @@
+#!/bin/bash
+T=$(date +"%H:%M")
+D=$(date +"%Y.%m.%d.")
+D_SHORT=$(date +"%b %d.")
+LAYOUT="$(cat "${HOME}/.config/turulos-layout" 2>/dev/null || echo klasszikus)"
+if [ "${LAYOUT}" = "dokk" ]; then
+  echo "<txt><span font_desc='Inter Semi-Bold 9' foreground='#f8fafc'> ${D_SHORT}  ${T} </span></txt>"
+else
+  echo "<txt><span font_desc='Inter Semi-Bold 9.5' foreground='#f8fafc'>${T}</span>
+<span font_desc='Inter 7.5' foreground='#94a3b8'>${D}</span></txt>"
+fi
+echo "<txtclick>/usr/local/bin/turulos-calendar</txtclick>"
+echo "<tool>$(date '+%Y. %B %d., %A')</tool>"

@@ -1,0 +1,9 @@
+#!/bin/bash
+if [ -f /tmp/turulos-dockbar.pid ]; then
+  PID="$(cat /tmp/turulos-dockbar.pid 2>/dev/null || true)"
+  if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; then
+    kill -USR1 "$PID"
+    exit 0
+  fi
+fi
+exec xfce4-popup-whiskermenu

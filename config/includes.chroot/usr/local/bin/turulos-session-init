@@ -3,7 +3,7 @@
 
 /usr/local/bin/turulos-auto-display || true
 
-MARKER="${HOME}/.config/.turulos-v7-init"
+MARKER="${HOME}/.config/.turulos-v8-init"
 if [ ! -f "${MARKER}" ]; then
   xfconf-query -c xfwm4 -p /general/use_compositing -n -t bool -s true 2>/dev/null || true
   xfconf-query -c xfwm4 -p /general/show_frame_shadow -n -t bool -s true 2>/dev/null || true
@@ -16,8 +16,9 @@ if [ ! -f "${MARKER}" ]; then
   xfconf-query -c xfwm4 -p /general/button_layout -n -t string -s "|HMC" 2>/dev/null || true
   xfconf-query -c xfwm4 -p /general/title_font -n -t string -s "Inter Semi-Bold 9" 2>/dev/null || true
   xfconf-query -c xsettings -p /Net/ThemeName -n -t string -s "TurulOS-Klasszikus" 2>/dev/null || true
-  xfconf-query -c xsettings -p /Net/IconThemeName -n -t string -s "Papirus-Dark" 2>/dev/null || true
-  xfconf-query -c xsettings -p /Gtk/CursorThemeName -n -t string -s "Bibata-Modern-Classic" 2>/dev/null || true
+  xfconf-query -c xsettings -p /Net/IconThemeName -n -t string -s "TurulOS-Icons-dark" 2>/dev/null || true
+  xfconf-query -c xsettings -p /Gtk/CursorThemeName -n -t string -s "Turul-Win-Dark" 2>/dev/null || true
+  xfconf-query -c xsettings -p /Gtk/CursorThemeSize -n -t int -s 32 2>/dev/null || true
   xfconf-query -c xsettings -p /Gtk/FontName -n -t string -s "Inter 9" 2>/dev/null || true
   xfconf-query -c xsettings -p /Gtk/DecorationLayout -n -t string -s "menu:minimize,maximize,close" 2>/dev/null || true
   xfconf-query -c xfce4-desktop -p /desktop-icons/icon-size -n -t uint -s 32 2>/dev/null || true
@@ -47,6 +48,11 @@ fi
 LAYOUT="klasszikus"
 [ -f "${HOME}/.config/turulos-layout" ] && LAYOUT="$(cat "${HOME}/.config/turulos-layout")"
 if [ "${LAYOUT}" = "dokk" ]; then
+  pkill -f "/usr/local/bin/turulos-dockbar" 2>/dev/null || true
   pkill -x plank 2>/dev/null || true
   /usr/local/bin/turulos-plank-start >/dev/null 2>&1 &
+else
+  pkill -x plank 2>/dev/null || true
+  pkill -f "/usr/local/bin/turulos-dockbar" 2>/dev/null || true
+  /usr/local/bin/turulos-dockbar >/dev/null 2>&1 &
 fi

@@ -1,17 +1,14 @@
-@import url("turulos-custom.css");
-
 /* TurulOS egyedi Obszidián & Aurora GTK3 dizájn */
 @define-color turul_accent #38bdf8;
-@define-color turul_glass rgba(10, 14, 24, 0.86);
+@define-color turul_glass rgba(10, 14, 24, 0.88);
 
-/* Teljes szélességű, letisztult üveghatású tálca és felső menüsáv */
+/* Lebegő lekerekített tálca-kapszula és felső menüsáv */
 window.xfce4-panel,
 .xfce4-panel {
   background-color: @turul_glass;
   color: #f1f5f9;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.10);
-  border-radius: 0px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 18px;
 }
 
 .xfce4-panel button {
@@ -32,11 +29,11 @@ window.xfce4-panel,
 
 /* Tálca jobb széli Asztal megjelenítése gomb */
 #showdesktop-button {
-  min-width: 10px;
-  padding: 0 4px;
-  margin: 4px 2px 4px 6px;
+  min-width: 12px;
+  padding: 0 5px;
+  margin: 5px 6px 5px 2px;
   border-left: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 6px;
+  border-radius: 10px;
 }
 
 /* Whisker Start menü (Rács nézet) */
@@ -151,3 +148,5 @@ window.fullscreen headerbar,
 .fullscreen {
   border-radius: 0;
 }
+
+@import url("turulos-custom.css");

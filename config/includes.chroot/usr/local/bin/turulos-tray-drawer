@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+import math
+import os
+import signal
+import subprocess
+import cairo
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, Gtk
+
+PID_FILE = "/tmp/turulos-tray-drawer.pid"
+
+
+def rounded_rect(cr, x, y, w, h, r):
+    cr.new_sub_path()
+    cr.arc(x + w - r, y + r, r, -math.pi / 2.0, 0.0)
+    cr.arc(x + w - r, y + h - r, r, 0.0, math.pi / 2.0)
+    cr.arc(x + r, y + h - r, r, math.pi / 2.0, math.pi)
+    cr.arc(x + r, y + r, r, math.pi, 3.0 * math.pi / 2.0)
+    cr.close_path()
+
+
+class TrayDrawer(Gtk.Window):
+    def __init__(self):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        self.set_decorated(False)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_keep_above(True)
+        self.set_type_hint(Gdk.WindowTypeHint.DIALOG)
+        self.set_app_paintable(True)
+        visual = self.get_screen().get_rgba_visual()
+        if visual:
+            self.set_visual(visual)
+
+        self.set_size_request(254, 186)
+        self.connect("draw", self.on_draw)
+        self.connect("focus-out-event", lambda *_: Gtk.main_quit())
+        self.connect("key-press-event", lambda _w, ev: Gtk.main_quit() if ev.keyval == Gdk.KEY_Escape else False)
+
+        css = Gtk.CssProvider()
+        css.load_from_data(b"""
+        .drawer-title { color: #94a3b8; font-size: 11px; font-weight: 600; }
+        .drawer-tile {
+            background: rgba(255,255,255,0.06);
+            border: 1px solid rgba(255,255,255,0.09);
+            border-radius: 12px;
+            color: #e2e8f0;
+            padding: 8px 6px;
+        }
+        .drawer-tile:hover {
+            background: rgba(56,189,248,0.18);
+            border-color: rgba(56,189,248,0.45);
+        }
+        .drawer-label { font-size: 10.5px; color: #cbd5e1; }
+        """)
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        root.set_margin_top(14)
+        root.set_margin_bottom(14)
+        root.set_margin_start(14)
+        root.set_margin_end(14)
+        self.add(root)
+
+        hdr = Gtk.Label(label="Rejtett rendszerikonok")
+        hdr.set_xalign(0)
+        hdr.get_style_context().add_class("drawer-title")
+        root.pack_start(hdr, False, False, 0)
+
+        grid = Gtk.Grid(row_spacing=8, column_spacing=8, column_homogeneous=True)
+        theme = Gtk.IconTheme.get_default()
+        items = [
+            (["bluetooth", "bluetooth-active", "preferences-system-bluetooth"], "Bluetooth", ["blueman-manager"]),
+            (["network-wireless", "network-workgroup", "preferences-system-network"], "Hálózat", ["nm-connection-editor"]),
+            (["audio-volume-high", "multimedia-volume-control"], "Hangkeverő", ["pavucontrol"]),
+            (["utilities-system-monitor", "xfce4-taskmanager"], "Feladatkezelő", ["xfce4-taskmanager"]),
+            (["xfce4-screenshooter", "applets-screenshooter", "accessories-screenshot"], "Képernyőkép", ["xfce4-screenshooter"]),
+            (["gparted", "drive-harddisk"], "Lemezek", ["gparted"]),
+        ]
+        for idx, (icon_names, label_txt, cmd) in enumerate(items):
+            btn = Gtk.Button()
+            btn.get_style_context().add_class("drawer-tile")
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            chosen = next((n for n in icon_names if theme.has_icon(n)), icon_names[0])
+            box.pack_start(Gtk.Image.new_from_icon_name(chosen, Gtk.IconSize.LARGE_TOOLBAR), False, False, 0)
+            lbl = Gtk.Label(label=label_txt)
+            lbl.get_style_context().add_class("drawer-label")
+            box.pack_start(lbl, False, False, 0)
+            btn.add(box)
+            btn.connect("clicked", self.launch, cmd)
+            grid.attach(btn, idx % 3, idx // 3, 1, 1)
+        root.pack_start(grid, True, True, 0)
+
+        disp = Gdk.Display.get_default()
+        mon = disp.get_primary_monitor() or disp.get_monitor(0)
+        mg = mon.get_geometry()
+        self.move(mg.x + mg.width - 254 - 16, mg.y + mg.height - 186 - 64)
+
+    def launch(self, _btn, cmd):
+        subprocess.Popen(cmd, start_new_session=True)
+        Gtk.main_quit()
+
+    def on_draw(self, w, cr):
+        a = w.get_allocation()
+        cr.set_operator(cairo.OPERATOR_SOURCE)
+        cr.set_source_rgba(0, 0, 0, 0)
+        cr.paint()
+        cr.set_operator(cairo.OPERATOR_OVER)
+        rounded_rect(cr, 1, 1, a.width - 2, a.height - 2, 16)
+        cr.set_source_rgba(0.055, 0.075, 0.125, 0.94)
+        cr.fill_preserve()
+        cr.set_line_width(1.1)
+        cr.set_source_rgba(1.0, 1.0, 1.0, 0.16)
+        cr.stroke()
+        return False
+
+
+if __name__ == "__main__":
+    if os.path.exists(PID_FILE):
+        try:
+            old = int(open(PID_FILE).read().strip())
+            os.kill(old, signal.SIGTERM)
+            try:
+                os.remove(PID_FILE)
+            except Exception:
+                pass
+            raise SystemExit(0)
+        except ProcessLookupError:
+            pass
+        except ValueError:
+            pass
+    with open(PID_FILE, "w", encoding="utf-8") as f:
+        f.write(str(os.getpid()))
+    win = TrayDrawer()
+    win.show_all()
+    win.present()
+    try:
+        Gtk.main()
+    finally:
+        try:
+            if os.path.exists(PID_FILE) and int(open(PID_FILE).read().strip()) == os.getpid():
+                os.remove(PID_FILE)
+        except Exception:
+            pass

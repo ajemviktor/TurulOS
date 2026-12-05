@@ -1,0 +1,1274 @@
+#!/usr/bin/env python3
+import configparser
+import ctypes
+import glob
+import json
+import math
+import os
+import signal
+import subprocess
+import sys
+
+import cairo
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+gi.require_version("GdkX11", "3.0")
+gi.require_version("GdkPixbuf", "2.0")
+gi.require_version("Wnck", "3.0")
+gi.require_version("Gio", "2.0")
+from gi.repository import Gdk, GdkPixbuf, GdkX11, Gio, GLib, Gtk, Wnck
+
+GLib.set_prgname("turulos-dockbar")
+
+CONF_PATH = os.path.expanduser("~/.config/turulos/dockbar.json")
+PINS_USER_PATH = os.path.expanduser("~/.config/turulos/dock-pins.json")
+PID_FILE = "/tmp/turulos-dockbar.pid"
+LOGO_PATH = "/usr/share/icons/hicolor/48x48/apps/turulos-logo.png"
+
+DEFAULT_PINS = [
+    "firefox-esr.desktop",
+    "thunar.desktop",
+    "xfce4-terminal.desktop",
+    "org.gnome.Software.desktop",
+    "libreoffice-writer.desktop",
+    "gimp.desktop",
+    "vlc.desktop",
+    "turulos-layout.desktop",
+]
+
+WM_ALIASES = {
+    "firefox": "firefox-esr.desktop",
+    "firefox-esr": "firefox-esr.desktop",
+    "navigator": "firefox-esr.desktop",
+    "thunar": "thunar.desktop",
+    "xfce4-terminal": "xfce4-terminal.desktop",
+    "gnome-software": "org.gnome.Software.desktop",
+    "org.gnome.software": "org.gnome.Software.desktop",
+    "libreoffice-writer": "libreoffice-writer.desktop",
+    "libreoffice": "libreoffice-writer.desktop",
+    "soffice.bin": "libreoffice-writer.desktop",
+    "gimp": "gimp.desktop",
+    "gimp-2.10": "gimp.desktop",
+    "gimp-3.0": "gimp.desktop",
+    "vlc": "vlc.desktop",
+    "turulos-layout": "turulos-layout.desktop",
+    "xfce4-settings-manager": "xfce-settings-manager.desktop",
+}
+
+CAT_MAP = {
+    "mind": ("Mind", None),
+    "internet": ("Internet", {"Network", "WebBrowser", "Email"}),
+    "iroda": ("Iroda", {"Office"}),
+    "grafika": ("Grafika", {"Graphics", "Photography"}),
+    "media": ("Média", {"AudioVideo", "Audio", "Video"}),
+    "rendszer": ("Rendszer", {"System", "Settings", "Utility", "Development"}),
+}
+
+
+def rounded_rect_path(cr, x, y, w, h, r):
+    r = max(0.0, min(r, w / 2.0, h / 2.0))
+    cr.new_sub_path()
+    cr.arc(x + w - r, y + r, r, -math.pi / 2.0, 0.0)
+    cr.arc(x + w - r, y + h - r, r, 0.0, math.pi / 2.0)
+    cr.arc(x + r, y + h - r, r, math.pi / 2.0, math.pi)
+    cr.arc(x + r, y + r, r, math.pi, 3.0 * math.pi / 2.0)
+    cr.close_path()
+
+
+def set_x11_strut(gdk_window, bottom_px, start_x, end_x):
+    try:
+        xid = gdk_window.get_xid()
+        x11 = ctypes.cdll.LoadLibrary("libX11.so.6")
+        x11.XOpenDisplay.restype = ctypes.c_void_p
+        x11.XInternAtom.restype = ctypes.c_ulong
+        dpy = x11.XOpenDisplay(None)
+        if not dpy:
+            return
+        prop_mode_replace = 0
+        xa_cardinal = 6
+        strut_p = x11.XInternAtom(dpy, b"_NET_WM_STRUT_PARTIAL", False)
+        strut = x11.XInternAtom(dpy, b"_NET_WM_STRUT", False)
+        arr12 = (ctypes.c_ulong * 12)(
+            0, 0, 0, int(bottom_px),
+            0, 0, 0, 0,
+            0, 0, int(max(0, start_x)), int(max(0, end_x)),
+        )
+        arr4 = (ctypes.c_ulong * 4)(0, 0, 0, int(bottom_px))
+        x11.XChangeProperty(dpy, ctypes.c_ulong(xid), strut_p, xa_cardinal, 32, prop_mode_replace, arr12, 12)
+        x11.XChangeProperty(dpy, ctypes.c_ulong(xid), strut, xa_cardinal, 32, prop_mode_replace, arr4, 4)
+        x11.XFlush(dpy)
+        x11.XCloseDisplay(dpy)
+    except Exception:
+        pass
+
+
+class DesktopCatalog:
+    def __init__(self):
+        self.by_id = {}
+        self.all_apps = []
+        self.refresh()
+
+    def refresh(self):
+        self.by_id.clear()
+        self.all_apps.clear()
+        dirs = [
+            "/usr/share/applications",
+            "/usr/local/share/applications",
+            os.path.expanduser("~/.local/share/applications"),
+        ]
+        seen = set()
+        for d in dirs:
+            if not os.path.isdir(d):
+                continue
+            for path in sorted(glob.glob(os.path.join(d, "*.desktop"))):
+                did = os.path.basename(path)
+                if did in seen:
+                    continue
+                cp = configparser.ConfigParser(interpolation=None, strict=False)
+                try:
+                    cp.read(path, encoding="utf-8")
+                except Exception:
+                    continue
+                if "Desktop Entry" not in cp:
+                    continue
+                de = cp["Desktop Entry"]
+                if de.get("Type", "") != "Application":
+                    continue
+                hidden = de.get("Hidden", "false").lower() == "true"
+                nodisp = de.get("NoDisplay", "false").lower() == "true"
+                name = de.get("Name[hu]") or de.get("Name") or did[:-8]
+                icon = de.get("Icon", "application-x-executable")
+                wm_class = de.get("StartupWMClass", "").strip().lower()
+                exe = de.get("Exec", "").strip().split(" ")[0].split("/")[-1].strip('"').lower()
+                cats = {c.strip() for c in de.get("Categories", "").split(";") if c.strip()}
+                keywords = " ".join([
+                    name,
+                    de.get("GenericName[hu]", de.get("GenericName", "")),
+                    de.get("Keywords[hu]", de.get("Keywords", "")),
+                    exe,
+                    did,
+                ]).lower()
+                entry = {
+                    "id": did,
+                    "path": path,
+                    "name": name,
+                    "icon": icon,
+                    "wm_class": wm_class,
+                    "exec": exe,
+                    "cats": cats,
+                    "keywords": keywords,
+                    "visible": not (hidden or nodisp),
+                }
+                seen.add(did)
+                self.by_id[did] = entry
+                if entry["visible"]:
+                    self.all_apps.append(entry)
+        self.all_apps.sort(key=lambda a: a["name"].lower())
+
+    def match_window(self, wnck_win):
+        try:
+            cg = (wnck_win.get_class_group_name() or "").strip().lower()
+            ci = (wnck_win.get_class_instance_name() or "").strip().lower()
+        except Exception:
+            return None
+        for probe in (ci, cg):
+            if probe in WM_ALIASES and WM_ALIASES[probe] in self.by_id:
+                return WM_ALIASES[probe]
+        for did, app in self.by_id.items():
+            base = did[:-8].lower()
+            if cg and cg in (app["wm_class"], base, app["exec"]):
+                return did
+            if ci and ci in (app["wm_class"], base, app["exec"]):
+                return did
+        return None
+
+    def launch(self, desktop_id):
+        app = self.by_id.get(desktop_id)
+        if not app:
+            return
+        try:
+            info = Gio.DesktopAppInfo.new_from_filename(app["path"])
+            if info:
+                info.launch([], None)
+                return
+        except Exception:
+            pass
+        if app["exec"]:
+            subprocess.Popen([app["exec"]], start_new_session=True)
+
+
+class PreviewPopup(Gtk.Window):
+    def __init__(self, dock):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        self.dock = dock
+        self.set_decorated(False)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_keep_above(True)
+        self.set_accept_focus(False)
+        self.set_type_hint(Gdk.WindowTypeHint.TOOLTIP)
+        self.set_app_paintable(True)
+        visual = self.get_screen().get_rgba_visual()
+        if visual:
+            self.set_visual(visual)
+
+        self.cards = []
+        self.hover_idx = -1
+        self.hover_close_idx = -1
+        self.pointer_inside = False
+        self.card_w = 232
+        self.card_h = 144
+        self.pad = 12
+        self.gap = 10
+
+        self.da = Gtk.DrawingArea()
+        self.da.add_events(
+            Gdk.EventMask.POINTER_MOTION_MASK
+            | Gdk.EventMask.BUTTON_PRESS_MASK
+            | Gdk.EventMask.LEAVE_NOTIFY_MASK
+            | Gdk.EventMask.ENTER_NOTIFY_MASK
+        )
+        self.da.connect("draw", self.on_draw)
+        self.da.connect("motion-notify-event", self.on_motion)
+        self.da.connect("button-press-event", self.on_click)
+        self.da.connect("enter-notify-event", self.on_enter)
+        self.da.connect("leave-notify-event", self.on_leave)
+        self.add(self.da)
+
+    def show_for(self, title, icon_pb, windows, center_x, dock_top_y):
+        self.cards = []
+        for w in windows[:6]:
+            thumb = self.dock.capture_thumb(w, self.card_w, self.card_h)
+            self.cards.append({"win": w, "title": w.get_name() or title, "icon": icon_pb, "thumb": thumb})
+        n = max(1, len(self.cards))
+        total_w = self.pad * 2 + n * self.card_w + (n - 1) * self.gap
+        total_h = self.pad * 2 + self.card_h
+        self.hover_idx = -1
+        self.hover_close_idx = -1
+        self.set_size_request(total_w, total_h)
+        self.resize(total_w, total_h)
+        mon = self.dock.monitor_geometry()
+        x = max(mon.x + 10, min(int(center_x - total_w / 2), mon.x + mon.width - total_w - 10))
+        y = max(mon.y + 10, int(dock_top_y - total_h - 8))
+        self.move(x, y)
+        self.show_all()
+        self.da.queue_draw()
+
+    def on_enter(self, *_):
+        self.pointer_inside = True
+        self.dock.cancel_hide_preview()
+
+    def on_leave(self, *_):
+        self.pointer_inside = False
+        self.hover_idx = -1
+        self.hover_close_idx = -1
+        self.da.queue_draw()
+        self.dock.schedule_hide_preview()
+
+    def _hit_test(self, px, py):
+        for i, _ in enumerate(self.cards):
+            cx = self.pad + i * (self.card_w + self.gap)
+            cy = self.pad
+            if cx <= px <= cx + self.card_w and cy <= py <= cy + self.card_h:
+                close_x = cx + self.card_w - 26
+                close_y = cy + 6
+                on_close = close_x <= px <= close_x + 20 and close_y <= py <= close_y + 20
+                return i, on_close
+        return -1, False
+
+    def on_motion(self, _w, ev):
+        idx, on_close = self._hit_test(ev.x, ev.y)
+        self.hover_idx = idx
+        self.hover_close_idx = idx if on_close else -1
+        self.da.queue_draw()
+
+    def on_click(self, _w, ev):
+        if ev.button != 1:
+            return
+        idx, on_close = self._hit_test(ev.x, ev.y)
+        if idx < 0 or idx >= len(self.cards):
+            return
+        win = self.cards[idx]["win"]
+        ts = int(ev.time) if ev.time else Gtk.get_current_event_time()
+        if on_close:
+            try:
+                win.close(ts)
+            except Exception:
+                pass
+            if len(self.cards) <= 1:
+                self.hide()
+            return
+        try:
+            if win.is_minimized():
+                win.unminimize(ts)
+            win.activate(ts)
+        except Exception:
+            pass
+        self.hide()
+
+    def on_draw(self, widget, cr):
+        alloc = widget.get_allocation()
+        w, h = alloc.width, alloc.height
+        cr.set_operator(cairo.OPERATOR_SOURCE)
+        cr.set_source_rgba(0, 0, 0, 0)
+        cr.paint()
+        cr.set_operator(cairo.OPERATOR_OVER)
+
+        # Outer dark frosted container
+        rounded_rect_path(cr, 1, 1, w - 2, h - 2, 16)
+        cr.set_source_rgba(0.055, 0.075, 0.125, 0.92)
+        cr.fill_preserve()
+        cr.set_line_width(1.0)
+        cr.set_source_rgba(1.0, 1.0, 1.0, 0.16)
+        cr.stroke()
+
+        for i, card in enumerate(self.cards):
+            cx = self.pad + i * (self.card_w + self.gap)
+            cy = self.pad
+            cw = self.card_w
+            ch = self.card_h
+            hovered = i == self.hover_idx
+
+            cr.save()
+            rounded_rect_path(cr, cx, cy, cw, ch, 12)
+            cr.clip()
+
+            thumb = card["thumb"]
+            if thumb is not None:
+                # Full-bleed aspect-fill cover crop so the preview fills 100% of the card
+                tw, th = thumb.get_width(), thumb.get_height()
+                scale = max(cw / max(1, tw), ch / max(1, th))
+                sw, sh = tw * scale, th * scale
+                ox = cx + (cw - sw) / 2.0
+                oy = cy + (ch - sh) / 2.0
+                cr.save()
+                cr.translate(ox, oy)
+                cr.scale(scale, scale)
+                Gdk.cairo_set_source_pixbuf(cr, thumb, 0, 0)
+                cr.paint()
+                cr.restore()
+            else:
+                # Clean dark slate fill with crisp centered app icon
+                pat = cairo.LinearGradient(cx, cy, cx, cy + ch)
+                pat.add_color_stop_rgba(0, 0.10, 0.14, 0.22, 1.0)
+                pat.add_color_stop_rgba(1, 0.05, 0.07, 0.12, 1.0)
+                cr.set_source(pat)
+                cr.rectangle(cx, cy, cw, ch)
+                cr.fill()
+                if card["icon"] is not None:
+                    ipb = card["icon"]
+                    ix = cx + (cw - ipb.get_width()) / 2.0
+                    iy = cy + 16 + (ch - 16 - ipb.get_height()) / 2.0
+                    Gdk.cairo_set_source_pixbuf(cr, ipb, ix, iy)
+                    cr.paint()
+
+            # Top glass title overlay strip (subtle dark gradient)
+            tpat = cairo.LinearGradient(cx, cy, cx, cy + 36)
+            tpat.add_color_stop_rgba(0, 0.04, 0.06, 0.10, 0.90)
+            tpat.add_color_stop_rgba(1, 0.04, 0.06, 0.10, 0.0)
+            cr.set_source(tpat)
+            cr.rectangle(cx, cy, cw, 36)
+            cr.fill()
+
+            # Small icon + title text
+            tx_start = cx + 10
+            if card["icon"] is not None:
+                small = card["icon"].scale_simple(16, 16, GdkPixbuf.InterpType.BILINEAR)
+                if small:
+                    Gdk.cairo_set_source_pixbuf(cr, small, cx + 8, cy + 8)
+                    cr.paint()
+                    tx_start = cx + 30
+
+            cr.select_font_face("Inter", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+            cr.set_font_size(11.5)
+            cr.set_source_rgba(0.96, 0.98, 1.0, 0.96)
+            title = card["title"]
+            max_tw = cw - (tx_start - cx) - 32
+            while len(title) > 4 and cr.text_extents(title).width > max_tw:
+                title = title[:-2] + "…"
+            cr.move_to(tx_start, cy + 20)
+            cr.show_text(title)
+
+            # Close button pill (top-right inside preview)
+            bx = cx + cw - 24
+            by = cy + 6
+            rounded_rect_path(cr, bx, by, 18, 18, 9)
+            if i == self.hover_close_idx:
+                cr.set_source_rgba(0.93, 0.27, 0.27, 0.95)
+            else:
+                cr.set_source_rgba(0.15, 0.20, 0.30, 0.72)
+            cr.fill()
+            cr.set_source_rgba(1.0, 1.0, 1.0, 0.95)
+            cr.set_line_width(1.6)
+            cr.move_to(bx + 5.5, by + 5.5)
+            cr.line_to(bx + 12.5, by + 12.5)
+            cr.move_to(bx + 12.5, by + 5.5)
+            cr.line_to(bx + 5.5, by + 12.5)
+            cr.stroke()
+
+            cr.restore()
+
+            # Rim highlight around card
+            rounded_rect_path(cr, cx + 0.5, cy + 0.5, cw - 1, ch - 1, 12)
+            cr.set_line_width(1.5 if hovered else 1.0)
+            if hovered:
+                cr.set_source_rgba(0.22, 0.74, 0.97, 0.85)
+            else:
+                cr.set_source_rgba(1.0, 1.0, 1.0, 0.14)
+            cr.stroke()
+        return False
+
+
+class StartMenuPopup(Gtk.Window):
+    def __init__(self, dock):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        self.dock = dock
+        self.set_decorated(False)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_keep_above(True)
+        self.set_type_hint(Gdk.WindowTypeHint.DIALOG)
+        self.set_app_paintable(True)
+        visual = self.get_screen().get_rgba_visual()
+        if visual:
+            self.set_visual(visual)
+        self.set_size_request(540, 490)
+        self.current_cat = "mind"
+        self.search_query = ""
+        self._build_ui()
+        self.connect("draw", self.on_draw_bg)
+        self.connect("focus-out-event", lambda *_: self.hide())
+        self.connect("key-press-event", self.on_key)
+
+    def _build_ui(self):
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        root.set_margin_top(16)
+        root.set_margin_bottom(14)
+        root.set_margin_start(16)
+        root.set_margin_end(16)
+        self.add(root)
+
+        self.entry = Gtk.SearchEntry()
+        self.entry.set_placeholder_text("Alkalmazások és beállítások keresése…")
+        self.entry.get_style_context().add_class("turul-start-search")
+        self.entry.connect("search-changed", self.on_search_changed)
+        root.pack_start(self.entry, False, False, 0)
+
+        cat_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self.cat_btns = {}
+        for key, (label, _) in CAT_MAP.items():
+            btn = Gtk.ToggleButton(label=label)
+            btn.set_active(key == "mind")
+            btn.get_style_context().add_class("turul-start-cat")
+            btn.connect("toggled", self.on_cat_toggled, key)
+            cat_box.pack_start(btn, False, False, 0)
+            self.cat_btns[key] = btn
+        root.pack_start(cat_box, False, False, 0)
+
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.flow = Gtk.FlowBox()
+        self.flow.set_valign(Gtk.Align.START)
+        self.flow.set_max_children_per_line(4)
+        self.flow.set_min_children_per_line(4)
+        self.flow.set_selection_mode(Gtk.SelectionMode.NONE)
+        self.flow.set_row_spacing(8)
+        self.flow.set_column_spacing(8)
+        scroll.add(self.flow)
+        root.pack_start(scroll, True, True, 0)
+
+        footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        footer.get_style_context().add_class("turul-start-footer")
+        if os.path.exists(LOGO_PATH):
+            pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(LOGO_PATH, 26, 26, True)
+            footer.pack_start(Gtk.Image.new_from_pixbuf(pb), False, False, 2)
+        ulbl = Gtk.Label(label="TurulOS")
+        ulbl.set_xalign(0)
+        footer.pack_start(ulbl, True, True, 2)
+
+        for icon_name, tip, cmd in [
+            ("preferences-desktop-theme-symbolic", "TurulOS Megjelenés", ["/usr/local/bin/turulos-layout"]),
+            ("preferences-system-symbolic", "Beállítások", ["xfce4-settings-manager"]),
+            ("system-lock-screen-symbolic", "Zárolás", ["/usr/local/bin/turulos-lock"]),
+            ("system-shutdown-symbolic", "Kikapcsolás / Kilépés", ["xfce4-session-logout"]),
+        ]:
+            b = Gtk.Button()
+            b.set_tooltip_text(tip)
+            b.get_style_context().add_class("turul-start-power")
+            b.set_image(Gtk.Image.new_from_icon_name(icon_name, Gtk.IconSize.MENU))
+            b.connect("clicked", self.on_cmd_click, cmd)
+            footer.pack_end(b, False, False, 0)
+
+        root.pack_start(footer, False, False, 0)
+
+    def on_draw_bg(self, widget, cr):
+        a = widget.get_allocation()
+        cr.set_operator(cairo.OPERATOR_SOURCE)
+        cr.set_source_rgba(0, 0, 0, 0)
+        cr.paint()
+        cr.set_operator(cairo.OPERATOR_OVER)
+        rounded_rect_path(cr, 1, 1, a.width - 2, a.height - 2, 18)
+        cr.set_source_rgba(0.055, 0.075, 0.125, 0.94)
+        cr.fill_preserve()
+        cr.set_line_width(1.2)
+        cr.set_source_rgba(1.0, 1.0, 1.0, 0.16)
+        cr.stroke()
+        return False
+
+    def on_key(self, _w, ev):
+        if ev.keyval == Gdk.KEY_Escape:
+            self.hide()
+            return True
+        return False
+
+    def on_cmd_click(self, _btn, cmd):
+        self.hide()
+        subprocess.Popen(cmd, start_new_session=True)
+
+    def on_cat_toggled(self, btn, key):
+        if not btn.get_active():
+            if self.current_cat == key:
+                btn.set_active(True)
+            return
+        self.current_cat = key
+        for k, b in self.cat_btns.items():
+            if k != key and b.get_active():
+                b.handler_block_by_func(self.on_cat_toggled)
+                b.set_active(False)
+                b.handler_unblock_by_func(self.on_cat_toggled)
+        self._populate()
+
+    def on_search_changed(self, entry):
+        self.search_query = entry.get_text().strip().lower()
+        self._populate()
+
+    def _populate(self):
+        for child in self.flow.get_children():
+            self.flow.remove(child)
+        _, allowed_cats = CAT_MAP[self.current_cat]
+        q = self.search_query
+        for app in self.dock.catalog.all_apps:
+            if allowed_cats and not (app["cats"] & allowed_cats):
+                continue
+            if q and q not in app["keywords"]:
+                continue
+            btn = Gtk.Button()
+            btn.get_style_context().add_class("turul-start-tile")
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            box.set_margin_top(6)
+            box.set_margin_bottom(6)
+            pb = self.dock.load_icon_pixbuf(app["icon"], 40)
+            img = Gtk.Image.new_from_pixbuf(pb) if pb else Gtk.Image.new_from_icon_name(app["icon"], Gtk.IconSize.DIALOG)
+            box.pack_start(img, False, False, 0)
+            lbl = Gtk.Label(label=app["name"])
+            lbl.set_max_width_chars(12)
+            lbl.set_ellipsize(3)  # PANGO_ELLIPSIZE_END
+            lbl.set_justify(Gtk.Justification.CENTER)
+            box.pack_start(lbl, False, False, 0)
+            btn.add(box)
+            btn.connect("clicked", self._launch_item, app["id"])
+            self.flow.add(btn)
+        self.flow.show_all()
+
+    def _launch_item(self, _btn, did):
+        self.hide()
+        self.dock.catalog.launch(did)
+
+    def toggle_at(self, center_x, dock_top_y):
+        if self.get_visible():
+            self.hide()
+            return
+        self.dock.catalog.refresh()
+        self.entry.set_text("")
+        self.search_query = ""
+        self._populate()
+        mon = self.dock.monitor_geometry()
+        w, h = 540, 490
+        x = max(mon.x + 12, min(int(center_x - w / 2), mon.x + mon.width - w - 12))
+        y = max(mon.y + 12, int(dock_top_y - h - 10))
+        self.move(x, y)
+        self.show_all()
+        ts = Gtk.get_current_event_time()
+        if not ts and self.get_window() and hasattr(GdkX11, "x11_get_server_time"):
+            try:
+                ts = GdkX11.x11_get_server_time(self.get_window())
+            except Exception:
+                ts = Gdk.CURRENT_TIME
+        self.present_with_time(ts or Gdk.CURRENT_TIME)
+        self.entry.grab_focus()
+
+
+class TurulDockBar(Gtk.Window):
+    def __init__(self):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        self.set_decorated(False)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_keep_above(True)
+        self.set_accept_focus(False)
+        self.set_type_hint(Gdk.WindowTypeHint.DOCK)
+        self.stick()
+        self.set_app_paintable(True)
+        visual = self.get_screen().get_rgba_visual()
+        if visual:
+            self.set_visual(visual)
+
+        self.cfg = {"icon_size": 36, "bar_height": 56, "radius": 20}
+        self._load_config()
+        self.pins = self._load_pins()
+        self.catalog = DesktopCatalog()
+        self.icon_theme = Gtk.IconTheme.get_default()
+        self.icon_cache = {}
+        self.thumb_cache = {}
+        self.items = []
+        self.hover_idx = -1
+        self.scales = []
+        self.anim_id = None
+        self.preview_timer = None
+        self.hide_timer = None
+        self.preview_anchor_idx = -1
+
+        self.pop_headroom = 18
+        self.bottom_margin = 8
+        self.pad_x = 14
+        self.item_gap = 6
+        self.search_width = 96
+
+        self.preview = PreviewPopup(self)
+        self.start_menu = StartMenuPopup(self)
+        self._apply_css()
+
+        self.da = Gtk.DrawingArea()
+        self.da.add_events(
+            Gdk.EventMask.POINTER_MOTION_MASK
+            | Gdk.EventMask.BUTTON_PRESS_MASK
+            | Gdk.EventMask.LEAVE_NOTIFY_MASK
+            | Gdk.EventMask.SCROLL_MASK
+        )
+        self.da.connect("draw", self.on_draw)
+        self.da.connect("motion-notify-event", self.on_motion)
+        self.da.connect("leave-notify-event", self.on_leave)
+        self.da.connect("button-press-event", self.on_button_press)
+        self.da.connect("scroll-event", self.on_scroll)
+        self.add(self.da)
+
+        self.screen_wnck = Wnck.Screen.get_default()
+        self.screen_wnck.force_update()
+        self.screen_wnck.connect("window-opened", lambda *_: self.rebuild_items())
+        self.screen_wnck.connect("window-closed", self.on_win_closed)
+        self.screen_wnck.connect("active-window-changed", self.on_active_changed)
+        self.screen_wnck.connect("window-manager-changed", lambda *_: self.rebuild_items())
+        self.get_screen().connect("size-changed", lambda *_: self.relayout())
+        self.get_screen().connect("monitors-changed", lambda *_: self.relayout())
+        self.icon_theme.connect("changed", self.on_icon_theme_changed)
+
+        self.connect("realize", lambda *_: self.relayout())
+        self.rebuild_items()
+        GLib.timeout_add(3000, self._periodic_thumb_refresh)
+
+    def _apply_css(self):
+        css = b"""
+        .turul-start-search {
+            background: rgba(255,255,255,0.08);
+            color: #f8fafc;
+            border: 1px solid rgba(255,255,255,0.14);
+            border-radius: 12px;
+            padding: 8px 12px;
+            font-size: 13px;
+        }
+        .turul-start-cat {
+            background: rgba(255,255,255,0.05);
+            color: #cbd5e1;
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 10px;
+            padding: 4px 10px;
+            font-size: 11px;
+        }
+        .turul-start-cat:checked {
+            background: rgba(56,189,248,0.22);
+            color: #7dd3fc;
+            border-color: rgba(56,189,248,0.5);
+        }
+        .turul-start-tile {
+            background: transparent;
+            border: 1px solid transparent;
+            border-radius: 12px;
+            color: #e2e8f0;
+            padding: 4px;
+        }
+        .turul-start-tile:hover {
+            background: rgba(255,255,255,0.10);
+            border-color: rgba(255,255,255,0.14);
+        }
+        .turul-start-power {
+            background: rgba(255,255,255,0.06);
+            border: 1px solid rgba(255,255,255,0.10);
+            border-radius: 9px;
+            padding: 5px 8px;
+        }
+        .turul-start-power:hover {
+            background: rgba(56,189,248,0.22);
+        }
+        .turul-start-footer {
+            border-top: 1px solid rgba(255,255,255,0.10);
+            padding-top: 8px;
+        }
+        """
+        prov = Gtk.CssProvider()
+        prov.load_from_data(css)
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+
+    def _load_config(self):
+        if os.path.exists(CONF_PATH):
+            try:
+                with open(CONF_PATH, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                self.cfg["icon_size"] = max(24, min(48, int(data.get("icon_size", 36))))
+                self.cfg["bar_height"] = max(44, min(68, int(data.get("bar_height", 56))))
+                self.cfg["radius"] = max(10, min(28, int(data.get("radius", 20))))
+            except Exception:
+                pass
+
+    def _load_pins(self):
+        if os.path.exists(PINS_USER_PATH):
+            try:
+                with open(PINS_USER_PATH, "r", encoding="utf-8") as f:
+                    arr = json.load(f)
+                if isinstance(arr, list) and arr:
+                    return arr
+            except Exception:
+                pass
+        return list(DEFAULT_PINS)
+
+    def _save_pins(self):
+        try:
+            os.makedirs(os.path.dirname(PINS_USER_PATH), exist_ok=True)
+            with open(PINS_USER_PATH, "w", encoding="utf-8") as f:
+                json.dump(self.pins, f, indent=2)
+        except Exception:
+            pass
+
+    def on_icon_theme_changed(self, *_):
+        self.icon_cache.clear()
+        self.icon_theme = Gtk.IconTheme.get_default()
+        self.rebuild_items()
+
+    def reload_config(self):
+        self._load_config()
+        self.icon_cache.clear()
+        self.relayout()
+
+    def monitor_geometry(self):
+        disp = Gdk.Display.get_default()
+        mon = disp.get_primary_monitor() or disp.get_monitor(0)
+        return mon.get_geometry()
+
+    def load_icon_pixbuf(self, icon_name, size):
+        key = (icon_name, size)
+        if key in self.icon_cache:
+            return self.icon_cache[key]
+        pb = None
+        if icon_name and os.path.isabs(icon_name) and os.path.exists(icon_name):
+            try:
+                pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(icon_name, size, size, True)
+            except Exception:
+                pb = None
+        if pb is None and icon_name:
+            try:
+                pb = self.icon_theme.load_icon(icon_name, size, Gtk.IconLookupFlags.FORCE_SIZE)
+            except Exception:
+                pb = None
+        if pb is None:
+            try:
+                pb = self.icon_theme.load_icon("application-x-executable", size, Gtk.IconLookupFlags.FORCE_SIZE)
+            except Exception:
+                pb = None
+        self.icon_cache[key] = pb
+        return pb
+
+    def capture_thumb(self, wnck_win, target_w=232, target_h=144):
+        xid = wnck_win.get_xid()
+        if wnck_win.is_minimized():
+            return self.thumb_cache.get(xid)
+        x11_disp = Gdk.Display.get_default()
+        if isinstance(x11_disp, GdkX11.X11Display):
+            x11_disp.error_trap_push()
+        pb = None
+        try:
+            gdk_win = GdkX11.X11Window.foreign_new_for_display(x11_disp, xid)
+            if gdk_win is not None:
+                ww = gdk_win.get_width()
+                wh = gdk_win.get_height()
+                if ww > 10 and wh > 10:
+                    raw = Gdk.pixbuf_get_from_window(gdk_win, 0, 0, ww, wh)
+                    if raw is not None:
+                        scale = max(target_w / ww, target_h / wh)
+                        sw = max(1, int(round(ww * scale)))
+                        sh = max(1, int(round(wh * scale)))
+                        pb = raw.scale_simple(sw, sh, GdkPixbuf.InterpType.BILINEAR)
+        except Exception:
+            pb = None
+        finally:
+            if isinstance(x11_disp, GdkX11.X11Display):
+                x11_disp.error_trap_pop_ignored()
+        if pb is not None:
+            self.thumb_cache[xid] = pb
+        return self.thumb_cache.get(xid)
+
+    def _periodic_thumb_refresh(self):
+        act = self.screen_wnck.get_active_window()
+        if act is not None and not act.is_skip_tasklist():
+            self.capture_thumb(act)
+        return True
+
+    def on_win_closed(self, _scr, win):
+        self.thumb_cache.pop(win.get_xid(), None)
+        self.rebuild_items()
+
+    def on_active_changed(self, *_):
+        self.rebuild_items()
+        GLib.timeout_add(160, self._refresh_active_later)
+
+    def _refresh_active_later(self):
+        act = self.screen_wnck.get_active_window()
+        if act is not None and not act.is_skip_tasklist():
+            self.capture_thumb(act)
+        return False
+
+    def rebuild_items(self):
+        active_win = self.screen_wnck.get_active_window()
+        active_xid = active_win.get_xid() if active_win else None
+
+        grouped = {}
+        unpinned = {}
+        for w in self.screen_wnck.get_windows():
+            if w.get_window_type() != Wnck.WindowType.NORMAL:
+                continue
+            if w.is_skip_tasklist():
+                continue
+            cg = (w.get_class_group_name() or "").lower()
+            ci = (w.get_class_instance_name() or "").lower()
+            if cg in ("turulos-dockbar", "xfce4-panel") or ci in ("turulos-dockbar", "xfce4-panel"):
+                continue
+            did = self.catalog.match_window(w)
+            if did and did in self.pins:
+                grouped.setdefault(did, []).append(w)
+            else:
+                key = did or f"group:{cg or w.get_xid()}"
+                unpinned.setdefault(key, {"did": did, "wins": []})["wins"].append(w)
+
+        new_items = []
+        icon_sz = self.cfg["icon_size"]
+        slot_w = icon_sz + 14
+
+        start_pb = self.load_icon_pixbuf(LOGO_PATH, icon_sz)
+        new_items.append({"kind": "start", "label": "Start Menű", "icon": start_pb, "w": slot_w, "wins": [], "active": False})
+        new_items.append({"kind": "search", "label": "Keresés", "icon": None, "w": self.search_width, "wins": [], "active": False})
+        new_items.append({"kind": "sep", "w": 12, "wins": [], "active": False})
+
+        for did in self.pins:
+            app = self.catalog.by_id.get(did)
+            if not app:
+                continue
+            wins = grouped.get(did, [])
+            is_act = any(w.get_xid() == active_xid for w in wins)
+            new_items.append({
+                "kind": "app",
+                "did": did,
+                "label": app["name"],
+                "icon": self.load_icon_pixbuf(app["icon"], icon_sz),
+                "w": slot_w,
+                "wins": wins,
+                "pinned": True,
+                "active": is_act,
+            })
+
+        if unpinned:
+            new_items.append({"kind": "sep", "w": 10, "wins": [], "active": False})
+            for key, info in unpinned.items():
+                wins = info["wins"]
+                did = info["did"]
+                app = self.catalog.by_id.get(did) if did else None
+                name = app["name"] if app else (wins[0].get_class_group_name() or wins[0].get_name() or "Alkalmazás")
+                pb = self.load_icon_pixbuf(app["icon"], icon_sz) if app else wins[0].get_icon()
+                if pb and (pb.get_width() != icon_sz or pb.get_height() != icon_sz):
+                    pb = pb.scale_simple(icon_sz, icon_sz, GdkPixbuf.InterpType.BILINEAR)
+                is_act = any(w.get_xid() == active_xid for w in wins)
+                new_items.append({
+                    "kind": "app",
+                    "did": did,
+                    "label": name,
+                    "icon": pb,
+                    "w": slot_w,
+                    "wins": wins,
+                    "pinned": False,
+                    "active": is_act,
+                })
+
+        self.items = new_items
+        while len(self.scales) < len(self.items):
+            self.scales.append(1.0)
+        self.scales = self.scales[:len(self.items)]
+        self.relayout()
+
+    def _compute_layout(self):
+        x = self.pad_x
+        for item in self.items:
+            item["x"] = x
+            x += item["w"] + self.item_gap
+        total_w = max(240, x - self.item_gap + self.pad_x)
+        total_h = self.pop_headroom + self.cfg["bar_height"] + self.bottom_margin
+        return total_w, total_h
+
+    def relayout(self):
+        total_w, total_h = self._compute_layout()
+        mon = self.monitor_geometry()
+        wx = mon.x + (mon.width - total_w) // 2
+        wy = mon.y + mon.height - total_h
+        self.set_size_request(total_w, total_h)
+        self.resize(total_w, total_h)
+        self.move(wx, wy)
+        if self.get_realized() and self.get_window():
+            set_x11_strut(self.get_window(), self.cfg["bar_height"] + self.bottom_margin + 2, wx, wx + total_w - 1)
+        self.da.queue_draw()
+
+    def _hit_item(self, px, py):
+        if py < 2:
+            return -1
+        for i, item in enumerate(self.items):
+            if item["kind"] == "sep":
+                continue
+            if item["x"] - 2 <= px <= item["x"] + item["w"] + 2:
+                return i
+        return -1
+
+    def _start_anim(self):
+        if self.anim_id is None:
+            self.anim_id = GLib.timeout_add(16, self._tick_anim)
+
+    def _tick_anim(self):
+        settled = True
+        for i, item in enumerate(self.items):
+            if item["kind"] not in ("app", "start"):
+                target = 1.0
+            elif i == self.hover_idx:
+                target = 1.24
+            elif abs(i - self.hover_idx) == 1 and self.hover_idx >= 0:
+                target = 1.07
+            else:
+                target = 1.0
+            cur = self.scales[i]
+            nxt = cur + (target - cur) * 0.28
+            if abs(nxt - target) > 0.004:
+                settled = False
+                self.scales[i] = nxt
+            else:
+                self.scales[i] = target
+        self.da.queue_draw()
+        if settled:
+            self.anim_id = None
+            return False
+        return True
+
+    def on_motion(self, _w, ev):
+        idx = self._hit_item(ev.x, ev.y)
+        if idx != self.hover_idx:
+            self.hover_idx = idx
+            self._start_anim()
+            self.cancel_hide_preview()
+            if self.preview_timer:
+                GLib.source_remove(self.preview_timer)
+                self.preview_timer = None
+            if idx >= 0 and self.items[idx]["wins"]:
+                self.preview_anchor_idx = idx
+                self.preview_timer = GLib.timeout_add(160, self._open_preview_idx, idx)
+            else:
+                self.schedule_hide_preview()
+
+    def _open_preview_idx(self, idx):
+        self.preview_timer = None
+        if idx != self.hover_idx or idx < 0 or idx >= len(self.items):
+            return False
+        item = self.items[idx]
+        if not item["wins"]:
+            return False
+        wx, wy = self.get_position()
+        cx = wx + item["x"] + item["w"] / 2.0
+        dock_top_y = wy + self.pop_headroom
+        self.preview.show_for(item["label"], item["icon"], item["wins"], cx, dock_top_y)
+        return False
+
+    def cancel_hide_preview(self):
+        if self.hide_timer:
+            GLib.source_remove(self.hide_timer)
+            self.hide_timer = None
+
+    def schedule_hide_preview(self):
+        self.cancel_hide_preview()
+        self.hide_timer = GLib.timeout_add(220, self._do_hide_preview)
+
+    def _do_hide_preview(self):
+        self.hide_timer = None
+        if not self.preview.pointer_inside and self.hover_idx < 0:
+            self.preview.hide()
+        return False
+
+    def on_leave(self, *_):
+        self.hover_idx = -1
+        self._start_anim()
+        self.schedule_hide_preview()
+
+    def on_scroll(self, _w, ev):
+        idx = self._hit_item(ev.x, ev.y)
+        if idx < 0:
+            return
+        wins = self.items[idx]["wins"]
+        if len(wins) < 2:
+            return
+        ts = int(ev.time) if ev.time else Gtk.get_current_event_time()
+        act_idx = next((k for k, w in enumerate(wins) if w.is_active()), 0)
+        step = -1 if ev.direction == Gdk.ScrollDirection.UP else 1
+        nxt = wins[(act_idx + step) % len(wins)]
+        if nxt.is_minimized():
+            nxt.unminimize(ts)
+        nxt.activate(ts)
+
+    def on_button_press(self, _w, ev):
+        idx = self._hit_item(ev.x, ev.y)
+        if idx < 0:
+            return
+        item = self.items[idx]
+        ts = int(ev.time) if ev.time else Gtk.get_current_event_time()
+
+        if ev.button == 1:
+            self.preview.hide()
+            if item["kind"] == "start":
+                wx, wy = self.get_position()
+                self.start_menu.toggle_at(wx + item["x"] + item["w"] / 2.0, wy + self.pop_headroom)
+                return
+            if item["kind"] == "search":
+                subprocess.Popen(["/usr/local/bin/turulos-spotlight"], start_new_session=True)
+                return
+            wins = item["wins"]
+            if not wins:
+                if item.get("did"):
+                    self.catalog.launch(item["did"])
+                return
+            if len(wins) == 1:
+                w = wins[0]
+                if w.is_active() and not w.is_minimized():
+                    w.minimize()
+                else:
+                    if w.is_minimized():
+                        w.unminimize(ts)
+                    w.activate(ts)
+                return
+            act_idx = next((k for k, w in enumerate(wins) if w.is_active()), -1)
+            nxt = wins[(act_idx + 1) % len(wins)]
+            if nxt.is_minimized():
+                nxt.unminimize(ts)
+            nxt.activate(ts)
+
+        elif ev.button == 2 and item.get("did"):
+            self.catalog.launch(item["did"])
+
+        elif ev.button == 3 and item["kind"] == "app":
+            self._show_context_menu(item, ev)
+
+    def _show_context_menu(self, item, ev):
+        menu = Gtk.Menu()
+        if item.get("did"):
+            mi_new = Gtk.MenuItem(label="Új ablak megnyitása")
+            mi_new.connect("activate", lambda *_: self.catalog.launch(item["did"]))
+            menu.append(mi_new)
+            did = item["did"]
+            if did in self.pins:
+                mi_pin = Gtk.MenuItem(label="Levétel a tálcáról")
+                mi_pin.connect("activate", lambda *_: self._toggle_pin(did))
+            else:
+                mi_pin = Gtk.MenuItem(label="Kitűzés a tálcára")
+                mi_pin.connect("activate", lambda *_: self._toggle_pin(did))
+            menu.append(mi_pin)
+        if item["wins"]:
+            mi_close = Gtk.MenuItem(label="Összes ablak bezárása" if len(item["wins"]) > 1 else "Bezárás")
+            ts = int(ev.time) if ev.time else Gtk.get_current_event_time()
+            mi_close.connect("activate", lambda *_: [w.close(ts) for w in item["wins"]])
+            menu.append(mi_close)
+        if menu.get_children():
+            menu.show_all()
+            menu.popup_at_pointer(ev)
+
+    def _toggle_pin(self, did):
+        if did in self.pins:
+            self.pins.remove(did)
+        else:
+            self.pins.append(did)
+        self._save_pins()
+        self.rebuild_items()
+
+    def toggle_start_from_signal(self):
+        wx, wy = self.get_position()
+        cx = wx + self.pad_x + (self.items[0]["w"] / 2.0 if self.items else 25)
+        self.start_menu.toggle_at(cx, wy + self.pop_headroom)
+
+    def on_draw(self, widget, cr):
+        a = widget.get_allocation()
+        cr.set_operator(cairo.OPERATOR_SOURCE)
+        cr.set_source_rgba(0, 0, 0, 0)
+        cr.paint()
+        cr.set_operator(cairo.OPERATOR_OVER)
+
+        bar_y = self.pop_headroom
+        bar_h = self.cfg["bar_height"]
+        bar_w = a.width
+        radius = self.cfg["radius"]
+
+        # Drop shadow glow behind pill
+        rounded_rect_path(cr, 2, bar_y + 2, bar_w - 4, bar_h - 2, radius)
+        cr.set_source_rgba(0.0, 0.0, 0.0, 0.42)
+        cr.fill()
+
+        # Floating frosted dark glass pill (TurulOS Obsidian Glass)
+        rounded_rect_path(cr, 1, bar_y + 1, bar_w - 2, bar_h - 2, radius)
+        pat = cairo.LinearGradient(0, bar_y, 0, bar_y + bar_h)
+        pat.add_color_stop_rgba(0, 0.085, 0.11, 0.18, 0.90)
+        pat.add_color_stop_rgba(1, 0.045, 0.06, 0.10, 0.94)
+        cr.set_source(pat)
+        cr.fill_preserve()
+        cr.set_line_width(1.1)
+        cr.set_source_rgba(1.0, 1.0, 1.0, 0.16)
+        cr.stroke()
+
+        icon_base = self.cfg["icon_size"]
+
+        for i, item in enumerate(self.items):
+            ix = item["x"]
+            iw = item["w"]
+            kind = item["kind"]
+
+            if kind == "sep":
+                sx = ix + iw / 2.0
+                cr.set_source_rgba(1.0, 1.0, 1.0, 0.14)
+                cr.set_line_width(1.0)
+                cr.move_to(sx, bar_y + 13)
+                cr.line_to(sx, bar_y + bar_h - 13)
+                cr.stroke()
+                continue
+
+            if kind == "search":
+                sh = 32
+                sy = bar_y + (bar_h - sh) / 2.0
+                hovered = i == self.hover_idx
+                rounded_rect_path(cr, ix + 1, sy, iw - 2, sh, 16)
+                cr.set_source_rgba(1.0, 1.0, 1.0, 0.14 if hovered else 0.08)
+                cr.fill_preserve()
+                cr.set_line_width(1.0)
+                cr.set_source_rgba(0.22, 0.74, 0.97, 0.55 if hovered else 0.18)
+                cr.stroke()
+
+                # Magnifying glass vector icon
+                mx, my = ix + 18, sy + sh / 2.0 - 1
+                cr.set_source_rgba(0.90, 0.94, 0.99, 0.92)
+                cr.set_line_width(1.6)
+                cr.arc(mx, my, 5.0, 0, 2 * math.pi)
+                cr.stroke()
+                cr.move_to(mx + 3.6, my + 3.6)
+                cr.line_to(mx + 7.5, my + 7.5)
+                cr.stroke()
+
+                cr.select_font_face("Inter", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
+                cr.set_font_size(12.0)
+                cr.set_source_rgba(0.86, 0.91, 0.97, 0.92)
+                cr.move_to(ix + 31, sy + sh / 2.0 + 4.5)
+                cr.show_text("Keresés")
+                continue
+
+            sc = self.scales[i]
+            cx = ix + iw / 2.0
+            lift = (sc - 1.0) * 34.0
+            draw_sz = icon_base * sc
+            cy = bar_y + (bar_h - 4) / 2.0 - lift
+
+            # Subtle active or hovered slot highlight inside capsule
+            if item["active"] or i == self.hover_idx or item["wins"]:
+                hl_a = 0.14 if item["active"] else (0.10 if i == self.hover_idx else 0.04)
+                rounded_rect_path(cr, ix + 2, bar_y + 5, iw - 4, bar_h - 12, 12)
+                if item["active"]:
+                    cr.set_source_rgba(0.22, 0.74, 0.97, hl_a)
+                else:
+                    cr.set_source_rgba(1.0, 1.0, 1.0, hl_a)
+                cr.fill()
+
+            # Soft cyan aura behind Start orb on hover
+            if kind == "start":
+                rounded_rect_path(cr, cx - draw_sz * 0.54, cy - draw_sz * 0.54, draw_sz * 1.08, draw_sz * 1.08, draw_sz * 0.54)
+                cr.set_source_rgba(0.06, 0.12, 0.22, 0.75)
+                cr.fill_preserve()
+                cr.set_line_width(1.2)
+                cr.set_source_rgba(0.22, 0.74, 0.97, 0.65 if i == self.hover_idx else 0.30)
+                cr.stroke()
+
+            pb = item["icon"]
+            if pb is not None:
+                cr.save()
+                cr.translate(cx - draw_sz / 2.0, cy - draw_sz / 2.0)
+                cr.scale(draw_sz / pb.get_width(), draw_sz / pb.get_height())
+                Gdk.cairo_set_source_pixbuf(cr, pb, 0, 0)
+                cr.paint()
+                cr.restore()
+
+            # Glowing open/active indicator pill directly underneath icon
+            n_wins = len(item["wins"])
+            if n_wins > 0:
+                ind_y = bar_y + bar_h - 6.5
+                if item["active"]:
+                    ind_w = 18.0
+                    cr.set_source_rgba(0.22, 0.74, 0.97, 0.38)
+                    rounded_rect_path(cr, cx - ind_w / 2.0 - 2, ind_y - 1.5, ind_w + 4, 6.0, 3.0)
+                    cr.fill()
+                    cr.set_source_rgba(0.49, 0.87, 1.0, 1.0)
+                    rounded_rect_path(cr, cx - ind_w / 2.0, ind_y, ind_w, 3.2, 1.6)
+                    cr.fill()
+                elif n_wins > 1:
+                    for offset in (-5.0, 5.0):
+                        cr.set_source_rgba(0.75, 0.85, 0.96, 0.88)
+                        rounded_rect_path(cr, cx + offset - 3.0, ind_y, 6.0, 3.0, 1.5)
+                        cr.fill()
+                else:
+                    ind_w = 10.0
+                    cr.set_source_rgba(0.72, 0.82, 0.95, 0.86)
+                    rounded_rect_path(cr, cx - ind_w / 2.0, ind_y, ind_w, 3.0, 1.5)
+                    cr.fill()
+        return False
+
+
+def main():
+    # Single instance replace cleanly
+    if os.path.exists(PID_FILE):
+        try:
+            old_pid = int(open(PID_FILE).read().strip())
+            if old_pid != os.getpid():
+                os.kill(old_pid, signal.SIGTERM)
+        except Exception:
+            pass
+    try:
+        with open(PID_FILE, "w", encoding="utf-8") as f:
+            f.write(str(os.getpid()))
+    except Exception:
+        pass
+
+    dock = TurulDockBar()
+    dock.show_all()
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, lambda *_: (dock.toggle_start_from_signal(), True)[1])
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR2, lambda *_: (dock.reload_config(), True)[1])
+    signal.signal(signal.SIGTERM, lambda *_: Gtk.main_quit())
+    signal.signal(signal.SIGINT, lambda *_: Gtk.main_quit())
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

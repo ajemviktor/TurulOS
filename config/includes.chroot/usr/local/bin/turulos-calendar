@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+import datetime
+import subprocess
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gdk, GLib, Gtk
+
+HU_DAYS = ["hétfő", "kedd", "szerda", "csütörtök", "péntek", "szombat", "vasárnap"]
+HU_MONTHS = [
+    "", "január", "február", "március", "április", "május", "június",
+    "július", "augusztus", "szeptember", "október", "november", "december",
+]
+
+CAL_CSS = b"""
+window.turul-cal {
+  background-color: rgba(12, 16, 28, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 20px;
+}
+calendar {
+  background-color: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 14px;
+  padding: 8px;
+  color: #f1f5f9;
+}
+calendar:selected {
+  background-color: #38bdf8;
+  color: #060916;
+  border-radius: 999px;
+  font-weight: bold;
+}
+calendar.header {
+  background-color: transparent;
+  border: none;
+  color: #38bdf8;
+  font-weight: bold;
+}
+calendar.button {
+  border-radius: 999px;
+}
+.turul-cal-pill {
+  border-radius: 999px;
+  padding: 6px 14px;
+  background-color: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.turul-cal-pill:hover {
+  background-color: rgba(56, 189, 248, 0.22);
+}
+"""
+
+
+class CalendarPopup(Gtk.Window):
+    def __init__(self):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        self.set_title("TurulOS Naptár")
+        self.set_decorated(False)
+        self.set_keep_above(True)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_resizable(False)
+        self.set_default_size(320, 360)
+        self.set_border_width(18)
+
+        screen = self.get_screen()
+        visual = screen.get_rgba_visual()
+        if visual is not None and screen.is_composited():
+            self.set_visual(visual)
+        self.set_app_paintable(True)
+
+        provider = Gtk.CssProvider()
+        provider.load_from_data(CAL_CSS)
+        Gtk.StyleContext.add_provider_for_screen(
+            screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+        self.get_style_context().add_class("turul-cal")
+
+        vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        self.add(vbox)
+
+        self.time_lbl = Gtk.Label()
+        self.time_lbl.set_xalign(0.0)
+        vbox.pack_start(self.time_lbl, False, False, 0)
+
+        self.date_lbl = Gtk.Label()
+        self.date_lbl.set_xalign(0.0)
+        vbox.pack_start(self.date_lbl, False, False, 0)
+
+        self.cal = Gtk.Calendar()
+        vbox.pack_start(self.cal, True, True, 0)
+
+        btn_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        vbox.pack_start(btn_box, False, False, 0)
+
+        btn_cfg = Gtk.Button(label="Megjelenés")
+        btn_cfg.get_style_context().add_class("turul-cal-pill")
+        btn_cfg.connect("clicked", lambda *_: self.run_and_close(["/usr/local/bin/turulos-layout"]))
+        btn_box.pack_start(btn_cfg, True, True, 0)
+
+        btn_pwr = Gtk.Button(label="Kilépés / Zárolás")
+        btn_pwr.get_style_context().add_class("turul-cal-pill")
+        btn_pwr.connect("clicked", lambda *_: self.run_and_close(["xfce4-session-logout"]))
+        btn_box.pack_start(btn_pwr, True, True, 0)
+
+        self.update_clock()
+        GLib.timeout_add_seconds(1, self.update_clock)
+        self.connect("key-press-event", self.on_key)
+        self.connect("focus-out-event", lambda *_: Gtk.main_quit())
+        self.position_corner()
+
+    def position_corner(self):
+        import os
+        disp = Gdk.Display.get_default()
+        mon = disp.get_primary_monitor() or disp.get_monitor(0)
+        geom = mon.get_geometry()
+        layout = "klasszikus"
+        lpath = os.path.expanduser("~/.config/turulos-layout")
+        if os.path.exists(lpath):
+            try:
+                layout = open(lpath, encoding="utf-8").read().strip()
+            except Exception:
+                pass
+        if layout == "dokk":
+            self.move(geom.x + geom.width - 344, geom.y + 40)
+        else:
+            self.move(geom.x + geom.width - 344, geom.y + geom.height - 436)
+
+    def update_clock(self):
+        now = datetime.datetime.now()
+        self.time_lbl.set_markup(
+            f"<span font_desc='Inter Bold 26' foreground='#f8fafc'>{now:%H:%M:%S}</span>"
+        )
+        day_name = HU_DAYS[now.weekday()]
+        month_name = HU_MONTHS[now.month]
+        self.date_lbl.set_markup(
+            f"<span font_desc='Inter 10' foreground='#38bdf8'>{now.year}. {month_name} {now.day}., {day_name}</span>"
+        )
+        return True
+
+    def on_key(self, _w, event):
+        if event.keyval == Gdk.KEY_Escape:
+            Gtk.main_quit()
+            return True
+        return False
+
+    def run_and_close(self, cmd):
+        subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        Gtk.main_quit()
+
+
+def main():
+    # Ha már fut, zárjuk be (toggle)
+    res = subprocess.run(["pgrep", "-f", "/usr/local/bin/turulos-calendar"], stdout=subprocess.PIPE, text=True)
+    pids = [p.strip() for p in res.stdout.splitlines() if p.strip()]
+    import os
+    others = [p for p in pids if int(p) != os.getpid()]
+    if others:
+        for p in others:
+            subprocess.run(["kill", p], check=False)
+        return
+    win = CalendarPopup()
+    win.show_all()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

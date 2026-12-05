@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import glob
+import json
 import os
 import re
 import shutil
@@ -23,8 +24,8 @@ STATE_FILE = os.path.expanduser("~/.config/turulos-layout")
 LAYOUTS = {
     "klasszikus": {
         "title": "Turul Klasszikus",
-        "subtitle": "Windows-stílusú modern elrendezés (Alapértelmezett)",
-        "desc": "Teljes szélességű áttetsző alsó tálca bal oldali Turul Start menüvel, ablaklistával és jobb oldali ablakgombokkal.",
+        "subtitle": "TurulOS modern lebegő tálca (Alapértelmezett)",
+        "desc": "Lebegő középre igazított üveg dokk-tálca élő előnézettel, külön rejtett-ikonok és rendszer-kapszula a jobb alsó sarokban.",
         "theme": "TurulOS-Klasszikus",
         "button_layout": "|HMC",
         "gtk_layout": "menu:minimize,maximize,close",
@@ -170,6 +171,8 @@ def apply_resolution(res: str) -> None:
     if get_current_layout() == "dokk":
         subprocess.run(["pkill", "-x", "plank"], check=False)
         subprocess.Popen(["/usr/local/bin/turulos-plank-start"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    else:
+        subprocess.run(["pkill", "-USR2", "-f", "/usr/local/bin/turulos-dockbar"], check=False)
 
 
 def set_plank_autostart(enabled: bool) -> None:
@@ -225,18 +228,37 @@ def apply_layout(layout_id: str) -> None:
         check=False,
     )
 
+    with open(STATE_FILE, "w", encoding="utf-8") as f:
+        f.write(layout_id)
+
     set_plank_autostart(cfg["use_plank"])
     subprocess.run(["pkill", "-x", "plank"], check=False)
+    subprocess.run(["pkill", "-f", "/usr/local/bin/turulos-dockbar"], check=False)
     if cfg["use_plank"]:
         plank_path = "net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/"
         subprocess.run(["gsettings", "set", plank_path, "alignment", "center"], check=False)
         subprocess.run(["gsettings", "set", plank_path, "offset", "0"], check=False)
         subprocess.Popen(["/usr/local/bin/turulos-plank-start"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    else:
+        subprocess.Popen(["/usr/local/bin/turulos-dockbar"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+    # Panel lekerekítés szinkronizálása az elrendezéshez
+    r = get_corner_radius()
+    btn_r = max(4, min(r, 12))
+    panel_css = (
+        "window.xfce4-panel, .xfce4-panel {\n  border-radius: 0px;\n  border-left: none;\n  border-right: none;\n  border-top: none;\n}\n"
+        if cfg["use_plank"]
+        else f"window.xfce4-panel, .xfce4-panel {{\n  border-radius: {max(12, min(r + 4, 24))}px;\n  border: 1px solid rgba(255, 255, 255, 0.16);\n}}\n"
+    )
+    os.makedirs(os.path.dirname(GTK_CUSTOM_CSS), exist_ok=True)
+    with open(GTK_CUSTOM_CSS, "w", encoding="utf-8") as f:
+        f.write(
+            f"#whiskermenu-window,\nmenu,\n.menu,\n.context-menu,\npopover,\npopover.background,\ntooltip,\ntooltip.background {{\n  border-radius: {r}px;\n}}\n\n"
+            f"button,\nentry,\ncombobox button {{\n  border-radius: {btn_r}px;\n}}\n\n"
+            + panel_css
+        )
 
     subprocess.Popen(["xfce4-panel"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-
-    with open(STATE_FILE, "w", encoding="utf-8") as f:
-        f.write(layout_id)
 
 
 def apply_sizes(
@@ -251,15 +273,37 @@ def apply_sizes(
     font_size: int,
     desktop_icon_size: int,
 ) -> None:
-    panel_size = topbar_size if layout_id == "dokk" else dock_or_taskbar_size
+    panel_size = topbar_size if layout_id == "dokk" else max(38, min(56, dock_or_taskbar_size))
     subprocess.run(
         ["xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-1/size", "-n", "-t", "int", "-s", str(panel_size)],
         check=False,
     )
-    subprocess.run(
-        ["xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-1/length", "-n", "-t", "uint", "-s", str(panel_length_pct)],
-        check=False,
-    )
+    if layout_id == "dokk":
+        subprocess.run(
+            ["xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-1/length", "-n", "-t", "uint", "-s", str(panel_length_pct)],
+            check=False,
+        )
+    else:
+        subprocess.run(
+            ["xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-1/length", "-n", "-t", "uint", "-s", "1"],
+            check=False,
+        )
+        subprocess.run(
+            ["xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-1/length-adjust", "-n", "-t", "bool", "-s", "true"],
+            check=False,
+        )
+        dock_cfg = os.path.expanduser("~/.config/turulos/dockbar.json")
+        os.makedirs(os.path.dirname(dock_cfg), exist_ok=True)
+        with open(dock_cfg, "w", encoding="utf-8") as f:
+            json.dump(
+                {
+                    "icon_size": max(24, min(48, dock_or_taskbar_size - 6)),
+                    "bar_height": max(46, min(68, dock_or_taskbar_size + 10)),
+                    "radius": max(12, min(28, corner_radius + 4)),
+                },
+                f,
+            )
+        subprocess.run(["pkill", "-USR2", "-f", "/usr/local/bin/turulos-dockbar"], check=False)
     subprocess.run(
         ["xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-1/position-locked", "-n", "-t", "bool", "-s", "false" if unlock_panels else "true"],
         check=False,
@@ -299,9 +343,15 @@ def apply_sizes(
 
     os.makedirs(os.path.dirname(GTK_CUSTOM_CSS), exist_ok=True)
     btn_r = max(4, min(corner_radius, 12))
+    panel_css = (
+        "window.xfce4-panel, .xfce4-panel {\n  border-radius: 0px;\n  border-left: none;\n  border-right: none;\n  border-top: none;\n}\n"
+        if layout_id == "dokk"
+        else f"window.xfce4-panel, .xfce4-panel {{\n  border-radius: {max(12, min(corner_radius + 4, 24))}px;\n  border: 1px solid rgba(255, 255, 255, 0.16);\n}}\n"
+    )
     css_data = (
         f"#whiskermenu-window,\nmenu,\n.menu,\n.context-menu,\npopover,\npopover.background,\ntooltip,\ntooltip.background {{\n  border-radius: {corner_radius}px;\n}}\n\n"
-        f"button,\nentry,\ncombobox button {{\n  border-radius: {btn_r}px;\n}}\n"
+        f"button,\nentry,\ncombobox button {{\n  border-radius: {btn_r}px;\n}}\n\n"
+        + panel_css
     )
     with open(GTK_CUSTOM_CSS, "w", encoding="utf-8") as f:
         f.write(css_data)

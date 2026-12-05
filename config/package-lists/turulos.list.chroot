@@ -39,10 +39,12 @@ nvidia-detect
 xfce4
 xfce4-goodies
 xfce4-whiskermenu-plugin
-xfce4-docklike-plugin
+gir1.2-wnck-3.0
+xfce4-genmon-plugin
 xfce4-notifyd
-lightdm
-lightdm-gtk-greeter
+sddm
+qml6-module-qtquick
+qml6-module-qtqml-workerscript
 xdg-user-dirs
 xdg-utils
 gvfs
@@ -50,10 +52,9 @@ gvfs-backends
 tumbler
 ffmpegthumbnailer
 
-# Megjelenés és témák (az egérkurzor marad Bibata-Modern-Classic)
+# Megjelenés és témák (egyedi Turul-Win-Dark kurzor és TurulOS-Icons-dark ikonok)
 orchis-gtk-theme
 papirus-icon-theme
-bibata-cursor-theme
 fonts-inter
 fonts-noto
 fonts-noto-color-emoji

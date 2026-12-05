@@ -1,0 +1,9 @@
+#!/bin/bash
+if [ -n "${XDG_SEAT_PATH:-}" ] && command -v dbus-send >/dev/null 2>&1; then
+  dbus-send --system --type=method_call --dest=org.freedesktop.DisplayManager \
+    "${XDG_SEAT_PATH}" org.freedesktop.DisplayManager.Seat.SwitchToGreeter 2>/dev/null && exit 0
+fi
+if command -v loginctl >/dev/null 2>&1; then
+  loginctl lock-session 2>/dev/null || true
+fi
+exit 0
