@@ -1,0 +1,245 @@
+#!/usr/bin/env python3
+import json
+import math
+import os
+import signal
+import subprocess
+import cairo
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, GLib, Gtk
+
+CACHE_FILE = os.path.expanduser("~/.cache/turulos/clipboard.json")
+PID_FILE = "/tmp/turulos-clipboard.pid"
+
+CLIP_CSS = b"""
+window.turul-clip { background: transparent; color: #f1f5f9; font-family: Inter, Sans; }
+.clip-title { font-size: 13.5px; font-weight: 700; color: #f8fafc; }
+.clip-clear {
+  background-image: none; background-color: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.12); border-radius: 999px;
+  color: #cbd5e1; font-size: 11px; padding: 3px 10px;
+}
+.clip-clear:hover { background-color: rgba(239,68,68,0.28); color: #fca5a5; }
+.clip-list { background: transparent; }
+.clip-row {
+  background-color: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.09);
+  border-radius: 12px;
+  padding: 8px 10px;
+  margin: 3px 0;
+}
+.clip-row:selected, .clip-row:hover {
+  background-color: rgba(56,189,248,0.18);
+  border-color: rgba(56,189,248,0.45);
+}
+.clip-del {
+  background-image: none; background: transparent; border: none; box-shadow: none;
+  color: #94a3b8; border-radius: 999px; min-width: 22px; min-height: 22px; padding: 0;
+}
+.clip-del:hover { background-color: rgba(239,68,68,0.3); color: #ffffff; }
+"""
+
+
+def load_items():
+    try:
+        with open(CACHE_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+
+def save_items(items):
+    os.makedirs(os.path.dirname(CACHE_FILE), exist_ok=True)
+    with open(CACHE_FILE, "w", encoding="utf-8") as f:
+        json.dump(items, f, ensure_ascii=False)
+
+
+class ClipboardPopup(Gtk.Window):
+    def __init__(self):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        self.set_decorated(False)
+        self.set_keep_above(True)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_size_request(360, 440)
+        self.set_app_paintable(True)
+        visual = self.get_screen().get_rgba_visual()
+        if visual:
+            self.set_visual(visual)
+        self.get_style_context().add_class("turul-clip")
+
+        prov = Gtk.CssProvider()
+        prov.load_from_data(CLIP_CSS)
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+
+        self.items = load_items()
+        cb = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+        cur_txt = cb.wait_for_text()
+        if cur_txt and cur_txt.strip() and (not self.items or self.items[0] != cur_txt):
+            self.items = [x for x in self.items if x != cur_txt]
+            self.items.insert(0, cur_txt[:4000])
+            save_items(self.items)
+
+        self.connect("draw", self.on_draw_bg)
+        self.connect("focus-out-event", lambda *_: Gtk.main_quit())
+        self.connect("key-press-event", self.on_key)
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        root.set_margin_top(14)
+        root.set_margin_bottom(14)
+        root.set_margin_start(14)
+        root.set_margin_end(14)
+        self.add(root)
+
+        hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        tl = Gtk.Label(label="Vágólap (Win+V)")
+        tl.set_xalign(0)
+        tl.get_style_context().add_class("clip-title")
+        hdr.pack_start(tl, True, True, 0)
+
+        clr = Gtk.Button(label="Összes törlése")
+        clr.get_style_context().add_class("clip-clear")
+        clr.connect("clicked", self.on_clear)
+        hdr.pack_end(clr, False, False, 0)
+        root.pack_start(hdr, False, False, 0)
+
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.listbox = Gtk.ListBox()
+        self.listbox.get_style_context().add_class("clip-list")
+        self.listbox.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        self.listbox.connect("row-activated", self.on_row_activated)
+        scroll.add(self.listbox)
+        root.pack_start(scroll, True, True, 0)
+
+        self.populate()
+        self.set_position(Gtk.WindowPosition.CENTER)
+
+    def on_draw_bg(self, w, cr):
+        a = w.get_allocation()
+        cr.set_operator(cairo.OPERATOR_SOURCE)
+        cr.set_source_rgba(0, 0, 0, 0)
+        cr.paint()
+        cr.set_operator(cairo.OPERATOR_OVER)
+        r = 18.0
+        ww, hh = float(a.width), float(a.height)
+        cr.new_sub_path()
+        cr.arc(ww - r - 1, r + 1, r, -math.pi / 2.0, 0.0)
+        cr.arc(ww - r - 1, hh - r - 1, r, 0.0, math.pi / 2.0)
+        cr.arc(r + 1, hh - r - 1, r, math.pi / 2.0, math.pi)
+        cr.arc(r + 1, r + 1, r, math.pi, 3.0 * math.pi / 2.0)
+        cr.close_path()
+        cr.set_source_rgba(0.055, 0.075, 0.125, 0.95)
+        cr.fill_preserve()
+        cr.set_line_width(1.2)
+        cr.set_source_rgba(1.0, 1.0, 1.0, 0.15)
+        cr.stroke()
+        return False
+
+    def populate(self):
+        for c in self.listbox.get_children():
+            self.listbox.remove(c)
+        if not self.items:
+            row = Gtk.ListBoxRow()
+            row.set_selectable(False)
+            lbl = Gtk.Label(label="A vágólap jelenleg üres.\nMásolj szöveget a Ctrl+C segítségével.")
+            lbl.set_justify(Gtk.Justification.CENTER)
+            lbl.set_margin_top(60)
+            row.add(lbl)
+            self.listbox.add(row)
+        else:
+            for idx, txt in enumerate(self.items):
+                row = Gtk.ListBoxRow()
+                row.get_style_context().add_class("clip-row")
+                hb = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+                preview = " ".join(txt.strip().splitlines())
+                if len(preview) > 120:
+                    preview = preview[:117] + "…"
+                lbl = Gtk.Label(label=preview)
+                lbl.set_xalign(0)
+                lbl.set_line_wrap(True)
+                lbl.set_lines(2)
+                lbl.set_max_width_chars(34)
+                hb.pack_start(lbl, True, True, 0)
+                db = Gtk.Button(label="×")
+                db.get_style_context().add_class("clip-del")
+                db.connect("clicked", self.on_delete_idx, idx)
+                hb.pack_end(db, False, False, 0)
+                row.add(hb)
+                self.listbox.add(row)
+        self.listbox.show_all()
+        first = self.listbox.get_row_at_index(0)
+        if first and self.items:
+            self.listbox.select_row(first)
+
+    def on_clear(self, *_):
+        self.items = []
+        save_items([])
+        self.populate()
+
+    def on_delete_idx(self, _btn, idx):
+        if 0 <= idx < len(self.items):
+            self.items.pop(idx)
+            save_items(self.items)
+            self.populate()
+
+    def paste_item(self, idx):
+        if not (0 <= idx < len(self.items)):
+            return
+        text = self.items[idx]
+        cb = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+        cb.set_text(text, -1)
+        cb.store()
+        self.hide()
+        GLib.timeout_add(90, self._send_paste)
+
+    def _send_paste(self):
+        subprocess.run(["xdotool", "key", "--clearmodifiers", "ctrl+v"], check=False)
+        Gtk.main_quit()
+        return False
+
+    def on_row_activated(self, _lb, row):
+        self.paste_item(row.get_index())
+
+    def on_key(self, _w, ev):
+        if ev.keyval == Gdk.KEY_Escape:
+            Gtk.main_quit()
+            return True
+        if ev.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+            r = self.listbox.get_selected_row()
+            if r:
+                self.paste_item(r.get_index())
+            return True
+        return False
+
+
+if __name__ == "__main__":
+    if os.path.exists(PID_FILE):
+        try:
+            old = int(open(PID_FILE).read().strip())
+            os.kill(old, signal.SIGTERM)
+            os.remove(PID_FILE)
+            raise SystemExit(0)
+        except ProcessLookupError:
+            pass
+        except Exception:
+            pass
+    with open(PID_FILE, "w", encoding="utf-8") as f:
+        f.write(str(os.getpid()))
+    win = ClipboardPopup()
+    win.show_all()
+    win.present()
+    try:
+        Gtk.main()
+    finally:
+        try:
+            if os.path.exists(PID_FILE) and int(open(PID_FILE).read().strip()) == os.getpid():
+                os.remove(PID_FILE)
+        except Exception:
+            pass

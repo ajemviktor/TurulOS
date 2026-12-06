@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+import glob
+import json
+import os
+import sys
+
+LAPTOP_CHASSIS = {"8", "9", "10", "11", "14", "30", "31", "32"}
+DESKTOP_CHASSIS = {"3", "4", "5", "6", "7", "13", "15", "16", "17", "23"}
+
+
+def _read(path):
+    try:
+        with open(path, "r", encoding="utf-8", errors="ignore") as f:
+            return f.read().strip()
+    except Exception:
+        return ""
+
+
+def detect():
+    chassis = _read("/sys/class/dmi/id/chassis_type")
+    product = _read("/sys/class/dmi/id/product_name").lower()
+    sys_vendor = _read("/sys/class/dmi/id/sys_vendor").lower()
+    is_vm = any(v in (product + " " + sys_vendor) for v in ("virtualbox", "vmware", "qemu", "kvm", "bochs"))
+
+    batteries = []
+    for ps in sorted(glob.glob("/sys/class/power_supply/*")):
+        ptype = _read(os.path.join(ps, "type")).lower()
+        if ptype == "battery":
+            cap = _read(os.path.join(ps, "capacity"))
+            status = _read(os.path.join(ps, "status"))
+            batteries.append({
+                "name": os.path.basename(ps),
+                "capacity": int(cap) if cap.isdigit() else None,
+                "status": status,
+            })
+
+    backlights = sorted(glob.glob("/sys/class/backlight/*"))
+    wifis = sorted(glob.glob("/sys/class/net/wl*"))
+    bts = sorted(glob.glob("/sys/class/bluetooth/hci*"))
+
+    # Desktop vs Laptop logika:
+    # - Asztali gép ház (3..7, 15 stb.) vagy tipikus VM (ha nincs laptop chassis): desktop
+    # - Laptop chassis vagy valós akkumulátor + háttérvilágítás: laptop
+    if chassis in LAPTOP_CHASSIS:
+        form_factor = "laptop"
+    elif chassis in DESKTOP_CHASSIS:
+        form_factor = "desktop"
+    elif is_vm and not backlights:
+        form_factor = "desktop"
+    elif batteries and (backlights or not is_vm):
+        form_factor = "laptop"
+    else:
+        form_factor = "desktop"
+
+    return {
+        "form_factor": form_factor,
+        "is_laptop": form_factor == "laptop",
+        "is_desktop": form_factor == "desktop",
+        "has_battery": len(batteries) > 0 and form_factor == "laptop",
+        "battery_pct": batteries[0]["capacity"] if batteries and form_factor == "laptop" else None,
+        "battery_status": batteries[0]["status"] if batteries and form_factor == "laptop" else "",
+        "has_backlight": len(backlights) > 0,
+        "has_wifi": len(wifis) > 0,
+        "has_bluetooth": len(bts) > 0,
+        "chassis_type": chassis or "unknown",
+    }
+
+
+if __name__ == "__main__":
+    info = detect()
+    if "--json" in sys.argv:
+        print(json.dumps(info))
+    elif "--type" in sys.argv:
+        print(info["form_factor"])
+    else:
+        print(info["form_factor"])

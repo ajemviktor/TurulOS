@@ -3,11 +3,10 @@
 
 /usr/local/bin/turulos-auto-display || true
 
-MARKER="${HOME}/.config/.turulos-v10-init"
+MARKER="${HOME}/.config/.turulos-v11-init"
 if [ ! -f "${MARKER}" ]; then
   mkdir -p "${HOME}/.config/xfce4/panel"
-  cp -f /etc/skel/.config/xfce4/panel/genmon-7.rc "${HOME}/.config/xfce4/panel/" 2>/dev/null || true
-  cp -f /etc/skel/.config/xfce4/panel/genmon-17.rc "${HOME}/.config/xfce4/panel/" 2>/dev/null || true
+  cp -f /etc/skel/.config/xfce4/panel/*.rc "${HOME}/.config/xfce4/panel/" 2>/dev/null || true
   xfconf-query -c xfwm4 -p /general/use_compositing -n -t bool -s true 2>/dev/null || true
   xfconf-query -c xfwm4 -p /general/show_frame_shadow -n -t bool -s true 2>/dev/null || true
   xfconf-query -c xfwm4 -p /general/show_popup_shadow -n -t bool -s true 2>/dev/null || true
@@ -38,6 +37,14 @@ if [ ! -f "${MARKER}" ]; then
     xfconf-query -c xfce4-desktop -p "$p" -s "/usr/share/backgrounds/turulos/turulos-obsidian.png" 2>/dev/null || true
   done
 
+  HW_TYPE="$(/usr/local/bin/turulos-hw-profile --type 2>/dev/null || echo desktop)"
+  xfconf-query -c xfce4-power-manager -p /xfce4-power-manager/show-tray-icon -n -t bool -s false 2>/dev/null || true
+  if [ "${HW_TYPE}" = "desktop" ]; then
+    xfconf-query -c xfce4-power-manager -p /xfce4-power-manager/dpms-enabled -n -t bool -s false 2>/dev/null || true
+    xfconf-query -c xfce4-power-manager -p /xfce4-power-manager/inactivity-on-ac -n -t uint -s 0 2>/dev/null || true
+    xfconf-query -c xfce4-power-manager -p /xfce4-power-manager/lid-action-on-ac -n -t uint -s 0 2>/dev/null || true
+  fi
+
   mkdir -p "${HOME}/.config"
   touch "${MARKER}"
 fi
@@ -60,4 +67,6 @@ else
   /usr/local/bin/turulos-dockbar >/dev/null 2>&1 &
 fi
 
+pkill -f "/usr/local/bin/turulos-clipd" 2>/dev/null || true
+/usr/local/bin/turulos-clipd >/dev/null 2>&1 &
 /usr/local/bin/turulos-update --check >/dev/null 2>&1 &

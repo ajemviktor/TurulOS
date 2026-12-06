@@ -1,0 +1,5 @@
+Command=/usr/local/bin/turulos-control-label
+UseLabel=0
+Text=⚙
+UpdatePeriod=4000
+Font=Inter 10

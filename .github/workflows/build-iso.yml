@@ -24,8 +24,13 @@ jobs:
             config/includes.chroot/usr/local/bin/turulos-calendar \
             config/includes.chroot/usr/local/bin/turulos-dockbar \
             config/includes.chroot/usr/local/bin/turulos-tray-drawer \
-            config/includes.chroot/usr/local/bin/turulos-layout
-          bash -n config/includes.chroot/usr/local/bin/turulos-update config/includes.chroot/usr/local/bin/turulos-session-init config/hooks/live/*.hook.*
+            config/includes.chroot/usr/local/bin/turulos-layout \
+            config/includes.chroot/usr/local/bin/turulos-hw-profile \
+            config/includes.chroot/usr/local/bin/turulos-control-panel \
+            config/includes.chroot/usr/local/bin/turulos-clipd \
+            config/includes.chroot/usr/local/bin/turulos-clipboard \
+            config/includes.chroot/usr/local/bin/turulos-emoji
+          bash -n config/includes.chroot/usr/local/bin/turulos-update config/includes.chroot/usr/local/bin/turulos-session-init config/includes.chroot/usr/local/bin/turulos-control-label config/hooks/live/*.hook.*
           mkdir -p "${{ github.workspace }}/config/includes.chroot/etc/turulos"
           printf '%s\n' "${{ github.sha }}" > "${{ github.workspace }}/config/includes.chroot/etc/turulos/commit-sha"
 

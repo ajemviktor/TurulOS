@@ -66,6 +66,8 @@ plymouth-themes
 # Rendszereszközök és hálózat
 curl
 ca-certificates
+xdotool
+brightnessctl
 network-manager
 network-manager-gnome
 pulseaudio
@@ -86,6 +88,7 @@ libreoffice-l10n-hu
 vlc
 gimp
 mousepad
+mate-calc
 xfce4-terminal
 xfce4-screenshooter
 thunar-archive-plugin

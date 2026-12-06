@@ -16,7 +16,7 @@
         <value type="int" value="17"/>
         <value type="int" value="4"/>
         <value type="int" value="5"/>
-        <value type="int" value="6"/>
+        <value type="int" value="18"/>
         <value type="int" value="7"/>
         <value type="int" value="16"/>
       </property>
@@ -46,7 +46,12 @@
     <property name="plugin-5" type="string" value="pulseaudio">
       <property name="enable-keyboard-shortcuts" type="bool" value="true"/>
     </property>
-    <property name="plugin-6" type="string" value="power-manager-plugin"/>
+    <property name="plugin-18" type="string" value="genmon">
+      <property name="command" type="string" value="/usr/local/bin/turulos-control-label"/>
+      <property name="use-label" type="bool" value="false"/>
+      <property name="update-period" type="int" value="4000"/>
+      <property name="enable-single-row" type="bool" value="true"/>
+    </property>
     <property name="plugin-7" type="string" value="genmon">
       <property name="command" type="string" value="/usr/local/bin/turulos-clock-label"/>
       <property name="use-label" type="bool" value="false"/>

@@ -1,0 +1,308 @@
+#!/usr/bin/env python3
+import json
+import math
+import os
+import signal
+import subprocess
+import cairo
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, GLib, Gtk
+
+PID_FILE = "/tmp/turulos-emoji.pid"
+RECENT_FILE = os.path.expanduser("~/.cache/turulos/emoji_recent.json")
+
+EMOJIS = [
+    ("😀", "arcok", "mosoly vigyor boldog smile happy"),
+    ("😃", "arcok", "vidám mosoly smile"),
+    ("😄", "arcok", "nevetés öröm laugh happy"),
+    ("😁", "arcok", "vigyor grin"),
+    ("😂", "arcok", "könnyes nevetés lol xd haha"),
+    ("🤣", "arcok", "gurulva nevet lol rofl"),
+    ("😊", "arcok", "aranyos mosoly blush smile"),
+    ("😍", "arcok", "szerelmes szív szem love heart"),
+    ("😘", "arcok", "puszi csók kiss love"),
+    ("😉", "arcok", "kacsint wink"),
+    ("😎", "arcok", "menő napszemüveg cool sunglasses"),
+    ("🥳", "arcok", "buli ünnep party"),
+    ("🤔", "arcok", "gondolkodó hmm think"),
+    ("😮", "arcok", "meglepett wow"),
+    ("😢", "arcok", "szomorú sír cry sad"),
+    ("😭", "arcok", "zokog cry sad"),
+    ("😡", "arcok", "dühös mérges angry mad"),
+    ("🤯", "arcok", "eldobta az agyát mindblown"),
+    ("🥺", "arcok", "könyörgő cuki plead"),
+    ("😴", "arcok", "álmos alszik sleep zzz"),
+    ("👍", "kezek", "ok lájk tetszik szuper thumbs up"),
+    ("👎", "kezek", "nem tetszik dislike down"),
+    ("👏", "kezek", "taps clap"),
+    ("🙌", "kezek", "hurrá kéz"),
+    ("🤝", "kezek", "kézfogás egyezség handshake"),
+    ("🙏", "kezek", "köszi kérem ima thanks please"),
+    ("✌️", "kezek", "béke győzelem peace"),
+    ("👌", "kezek", "oké rendben ok"),
+    ("💪", "kezek", "erős izom strong"),
+    ("❤️", "kezek", "szív szeretet piros heart love"),
+    ("🩵", "kezek", "kék szív heart"),
+    ("💙", "kezek", "kék szív blue heart"),
+    ("💜", "kezek", "lila szív purple heart"),
+    ("🖤", "kezek", "fekete szív black heart"),
+    ("💔", "kezek", "összetört szív broken"),
+    ("💕", "kezek", "szívek love"),
+    ("✨", "jelek", "csillogás varázs sparkle"),
+    ("🔥", "jelek", "tűz menő láng fire hot"),
+    ("⭐", "jelek", "csillag kedvenc star"),
+    ("🌟", "jelek", "ragyogó csillag star"),
+    ("⚡", "jelek", "villám gyors bolt"),
+    ("💥", "jelek", "robbanás boom"),
+    ("✅", "jelek", "pipa kész jó check done"),
+    ("❌", "jelek", "x hiba rossz cross cancel"),
+    ("⚠️", "jelek", "figyelem veszély warning"),
+    ("❓", "jelek", "kérdőjel question"),
+    ("❗", "jelek", "felkiáltójel bang"),
+    ("💯", "jelek", "száz tökéletes 100"),
+    ("🚀", "jelek", "rakéta gyors rocket"),
+    ("🎉", "jelek", "konfetti ünnep party"),
+    ("🏆", "jelek", "kupa győztes trophy"),
+    ("💡", "targyak", "ötlet villanykörte idea"),
+    ("📌", "targyak", "kitűzés pin"),
+    ("📁", "targyak", "mappa könyvtár folder"),
+    ("💻", "targyak", "laptop gép számítógép pc"),
+    ("🖥️", "targyak", "asztali gép monitor desktop"),
+    ("⌨️", "targyak", "billentyűzet keyboard"),
+    ("🔒", "targyak", "lakat zárolás lock"),
+    ("⚙️", "targyak", "beállítás fogaskerék settings"),
+    ("🎵", "targyak", "zene hangjegy music"),
+    ("☕", "targyak", "kávé coffee"),
+    ("🍕", "targyak", "pizza kaja"),
+    ("🍺", "targyak", "sör beer"),
+    ("🇭🇺", "targyak", "magyar zászló hungary hu"),
+]
+
+CATS = [
+    ("mind", "Összes"),
+    ("arcok", "😀"),
+    ("kezek", "❤️"),
+    ("jelek", "🔥"),
+    ("targyak", "💻"),
+]
+
+EMOJI_CSS = b"""
+window.turul-emoji { background: transparent; color: #f1f5f9; font-family: Inter, Sans; }
+.emoji-search {
+  background-color: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14);
+  border-radius: 12px; color: #f8fafc; padding: 6px 10px; font-size: 12.5px;
+}
+.emoji-cat {
+  background-image: none; background-color: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.10); border-radius: 10px;
+  color: #cbd5e1; padding: 4px 10px; font-size: 12px;
+}
+.emoji-cat:checked { background-color: rgba(56,189,248,0.24); color: #7dd3fc; border-color: rgba(56,189,248,0.55); }
+.emoji-btn {
+  background-image: none; background: transparent; border: none; box-shadow: none;
+  border-radius: 10px; font-size: 20px; min-width: 42px; min-height: 42px; padding: 0;
+}
+.emoji-btn:hover { background-color: rgba(255,255,255,0.14); }
+"""
+
+
+def load_recent():
+    try:
+        with open(RECENT_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+
+def save_recent(arr):
+    try:
+        os.makedirs(os.path.dirname(RECENT_FILE), exist_ok=True)
+        with open(RECENT_FILE, "w", encoding="utf-8") as f:
+            json.dump(arr[:14], f, ensure_ascii=False)
+    except Exception:
+        pass
+
+
+class EmojiPicker(Gtk.Window):
+    def __init__(self):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        self.set_decorated(False)
+        self.set_keep_above(True)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_size_request(380, 410)
+        self.set_app_paintable(True)
+        visual = self.get_screen().get_rgba_visual()
+        if visual:
+            self.set_visual(visual)
+        self.get_style_context().add_class("turul-emoji")
+
+        prov = Gtk.CssProvider()
+        prov.load_from_data(EMOJI_CSS)
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+
+        self.cat = "mind"
+        self.query = ""
+        self.filtered = []
+        self.recent = load_recent()
+
+        self.connect("draw", self.on_draw_bg)
+        self.connect("focus-out-event", lambda *_: Gtk.main_quit())
+        self.connect("key-press-event", self.on_key)
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        root.set_margin_top(14)
+        root.set_margin_bottom(14)
+        root.set_margin_start(14)
+        root.set_margin_end(14)
+        self.add(root)
+
+        self.entry = Gtk.SearchEntry()
+        self.entry.set_placeholder_text("Emoji keresése (pl. szív, tűz, mosoly)…")
+        self.entry.get_style_context().add_class("emoji-search")
+        self.entry.connect("search-changed", self.on_search)
+        self.entry.connect("activate", lambda *_: self.pick(self.filtered[0]) if self.filtered else None)
+        root.pack_start(self.entry, False, False, 0)
+
+        cbox = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self.cat_btns = {}
+        for cid, label in CATS:
+            b = Gtk.ToggleButton(label=label)
+            b.set_active(cid == "mind")
+            b.get_style_context().add_class("emoji-cat")
+            b.connect("toggled", self.on_cat, cid)
+            cbox.pack_start(b, False, False, 0)
+            self.cat_btns[cid] = b
+        root.pack_start(cbox, False, False, 0)
+
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.flow = Gtk.FlowBox()
+        self.flow.set_valign(Gtk.Align.START)
+        self.flow.set_max_children_per_line(7)
+        self.flow.set_min_children_per_line(7)
+        self.flow.set_selection_mode(Gtk.SelectionMode.NONE)
+        self.flow.set_row_spacing(4)
+        self.flow.set_column_spacing(4)
+        scroll.add(self.flow)
+        root.pack_start(scroll, True, True, 0)
+
+        self.populate()
+        self.set_position(Gtk.WindowPosition.CENTER)
+
+    def on_draw_bg(self, w, cr):
+        a = w.get_allocation()
+        cr.set_operator(cairo.OPERATOR_SOURCE)
+        cr.set_source_rgba(0, 0, 0, 0)
+        cr.paint()
+        cr.set_operator(cairo.OPERATOR_OVER)
+        r = 18.0
+        ww, hh = float(a.width), float(a.height)
+        cr.new_sub_path()
+        cr.arc(ww - r - 1, r + 1, r, -math.pi / 2.0, 0.0)
+        cr.arc(ww - r - 1, hh - r - 1, r, 0.0, math.pi / 2.0)
+        cr.arc(r + 1, hh - r - 1, r, math.pi / 2.0, math.pi)
+        cr.arc(r + 1, r + 1, r, math.pi, 3.0 * math.pi / 2.0)
+        cr.close_path()
+        cr.set_source_rgba(0.055, 0.075, 0.125, 0.95)
+        cr.fill_preserve()
+        cr.set_line_width(1.2)
+        cr.set_source_rgba(1.0, 1.0, 1.0, 0.15)
+        cr.stroke()
+        return False
+
+    def on_cat(self, btn, cid):
+        if not btn.get_active():
+            if self.cat == cid:
+                btn.set_active(True)
+            return
+        self.cat = cid
+        for k, b in self.cat_btns.items():
+            if k != cid and b.get_active():
+                b.handler_block_by_func(self.on_cat)
+                b.set_active(False)
+                b.handler_unblock_by_func(self.on_cat)
+        self.populate()
+
+    def on_search(self, entry):
+        self.query = entry.get_text().strip().lower()
+        self.populate()
+
+    def populate(self):
+        for c in self.flow.get_children():
+            self.flow.remove(c)
+        self.filtered = []
+        seen = set()
+        if self.cat == "mind" and not self.query and self.recent:
+            for ch in self.recent:
+                if ch not in seen:
+                    seen.add(ch)
+                    self.filtered.append(ch)
+        for ch, cat, tags in EMOJIS:
+            if self.cat != "mind" and cat != self.cat:
+                continue
+            if self.query and self.query not in tags and self.query != ch:
+                continue
+            if ch not in seen:
+                seen.add(ch)
+                self.filtered.append(ch)
+        for ch in self.filtered:
+            b = Gtk.Button(label=ch)
+            b.get_style_context().add_class("emoji-btn")
+            b.connect("clicked", lambda _b, e=ch: self.pick(e))
+            self.flow.add(b)
+        self.flow.show_all()
+
+    def pick(self, ch):
+        rec = [x for x in self.recent if x != ch]
+        rec.insert(0, ch)
+        save_recent(rec)
+        cb = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+        cb.set_text(ch, -1)
+        cb.store()
+        self.hide()
+        GLib.timeout_add(90, self._send_paste)
+
+    def _send_paste(self):
+        subprocess.run(["xdotool", "key", "--clearmodifiers", "ctrl+v"], check=False)
+        Gtk.main_quit()
+        return False
+
+    def on_key(self, _w, ev):
+        if ev.keyval == Gdk.KEY_Escape:
+            Gtk.main_quit()
+            return True
+        return False
+
+
+if __name__ == "__main__":
+    if os.path.exists(PID_FILE):
+        try:
+            old = int(open(PID_FILE).read().strip())
+            os.kill(old, signal.SIGTERM)
+            os.remove(PID_FILE)
+            raise SystemExit(0)
+        except ProcessLookupError:
+            pass
+        except Exception:
+            pass
+    with open(PID_FILE, "w", encoding="utf-8") as f:
+        f.write(str(os.getpid()))
+    win = EmojiPicker()
+    win.show_all()
+    win.present()
+    win.entry.grab_focus()
+    try:
+        Gtk.main()
+    finally:
+        try:
+            if os.path.exists(PID_FILE) and int(open(PID_FILE).read().strip()) == os.getpid():
+                os.remove(PID_FILE)
+        except Exception:
+            pass

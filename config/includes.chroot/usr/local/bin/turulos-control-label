@@ -1,0 +1,12 @@
+#!/bin/bash
+HW_TYPE="$(/usr/local/bin/turulos-hw-profile --type 2>/dev/null || echo desktop)"
+
+BAT_PART=""
+if [ "${HW_TYPE}" = "laptop" ]; then
+  BAT_PCT="$(python3 -c 'import json,subprocess;d=json.loads(subprocess.check_output(["/usr/local/bin/turulos-hw-profile","--json"],text=True));print(d.get("battery_pct") if d.get("has_battery") else "")' 2>/dev/null || true)"
+  [ -n "${BAT_PCT}" ] && BAT_PART="  ${BAT_PCT}%"
+fi
+
+printf '%s\n' "<txt><span font_desc='Inter 10.5' foreground='#f1f5f9'> ☰${BAT_PART}  ⏻ </span></txt>"
+printf '%s\n' "<txtclick>/usr/local/bin/turulos-control-panel</txtclick>"
+printf '%s\n' "<tool>TurulOS Vezérlőközpont (Win+A)</tool>"

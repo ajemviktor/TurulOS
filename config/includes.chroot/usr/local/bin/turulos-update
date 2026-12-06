@@ -95,6 +95,18 @@ apply_update() {
     fi
   fi
 
+  # LibreOffice legújabb backports frissítése (ha régi 25.x van fent)
+  LO_VER="$(dpkg-query -W -f='${Version}' libreoffice-writer 2>/dev/null || true)"
+  if [[ "${LO_VER}" == 4:25* ]]; then
+    if ! grep -rq "trixie-backports" /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null; then
+      printf 'deb http://deb.debian.org/debian trixie-backports main contrib non-free non-free-firmware\n' > /etc/apt/sources.list.d/trixie-backports.list
+    fi
+    plymouth_msg "LibreOffice frissítése..."
+    apt-get update -qq >/dev/null 2>&1 || true
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -t trixie-backports --no-install-recommends \
+      libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-gtk3 libreoffice-l10n-hu >/dev/null 2>&1 || true
+  fi
+
   mkdir -p "$(dirname "${SHA_FILE}")"
   printf '%s\n' "${remote_sha}" > "${SHA_FILE}"
   systemctl daemon-reload 2>/dev/null || true
