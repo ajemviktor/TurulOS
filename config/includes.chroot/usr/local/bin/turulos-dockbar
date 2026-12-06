@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
+import atexit
 import configparser
 import ctypes
+import datetime
 import glob
 import json
 import math
@@ -8,6 +10,7 @@ import os
 import signal
 import subprocess
 import sys
+import time
 
 import cairo
 import gi
@@ -630,6 +633,8 @@ class TurulDockBar(Gtk.Window):
         self.thumb_cache = {}
         self.items = []
         self.hover_idx = -1
+        self.tray_hover = None
+        self.tray_zones = []
         self.scales = []
         self.anim_id = None
         self.preview_timer = None
@@ -637,11 +642,15 @@ class TurulDockBar(Gtk.Window):
         self.preview_anchor_idx = -1
         self.total_w = 1280
 
-        self.pop_headroom = 18
+        self.pop_headroom = 0
         self.bottom_margin = 0
         self.pad_x = 10
         self.item_gap = 6
         self.search_width = 92
+
+        self.hw_profile = self._load_hw_profile()
+        self.sys_state = {"net": "wired", "vol": 70, "muted": False, "bat_pct": None}
+        self._refresh_sys_state()
 
         self.preview = PreviewPopup(self)
         self.start_menu = StartMenuPopup(self)
@@ -675,6 +684,7 @@ class TurulDockBar(Gtk.Window):
         self.rebuild_items()
         GLib.timeout_add(450, self._delayed_relayout)
         GLib.timeout_add(3000, self._periodic_thumb_refresh)
+        GLib.timeout_add(2500, self._refresh_sys_state)
 
     def _apply_css(self):
         css = b"""
@@ -729,6 +739,61 @@ class TurulDockBar(Gtk.Window):
         Gtk.StyleContext.add_provider_for_screen(
             Gdk.Screen.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
         )
+
+    def _load_hw_profile(self):
+        try:
+            out = subprocess.check_output(["/usr/local/bin/turulos-hw-profile", "--json"], text=True, timeout=2)
+            return json.loads(out)
+        except Exception:
+            return {"has_battery": False}
+
+    def _refresh_sys_state(self):
+        net = "none"
+        try:
+            for iface in os.listdir("/sys/class/net"):
+                if iface == "lo":
+                    continue
+                op_file = f"/sys/class/net/{iface}/operstate"
+                if os.path.exists(op_file) and open(op_file).read().strip() == "up":
+                    if os.path.exists(f"/sys/class/net/{iface}/wireless"):
+                        net = "wifi"
+                        break
+                    net = "wired"
+        except Exception:
+            net = "wired"
+
+        vol, muted = self.sys_state["vol"], self.sys_state["muted"]
+        try:
+            v_out = subprocess.check_output(["pactl", "get-sink-volume", "@DEFAULT_SINK@"], text=True, stderr=subprocess.DEVNULL, timeout=1)
+            for tok in v_out.split():
+                if tok.endswith("%"):
+                    vol = int(tok.rstrip("%"))
+                    break
+            m_out = subprocess.check_output(["pactl", "get-sink-mute", "@DEFAULT_SINK@"], text=True, stderr=subprocess.DEVNULL, timeout=1)
+            muted = "yes" in m_out.lower()
+        except Exception:
+            pass
+
+        bat_pct = None
+        if self.hw_profile.get("has_battery"):
+            try:
+                p = subprocess.check_output(["/usr/local/bin/turulos-hw-profile", "--json"], text=True, timeout=1)
+                bat_pct = json.loads(p).get("battery_pct")
+            except Exception:
+                bat_pct = self.hw_profile.get("battery_pct")
+
+        new_st = {
+            "net": net,
+            "vol": vol,
+            "muted": muted,
+            "bat_pct": bat_pct,
+            "min": datetime.datetime.now().strftime("%H:%M"),
+        }
+        changed = new_st != self.sys_state
+        self.sys_state = new_st
+        if changed and hasattr(self, "da"):
+            self.da.queue_draw()
+        return True
 
     def _load_config(self):
         if os.path.exists(CONF_PATH):
@@ -966,9 +1031,25 @@ class TurulDockBar(Gtk.Window):
             item["x"] = x
             x += item["w"] + self.item_gap
         mon = self.monitor_geometry()
-        panel_x = self._right_panel_x(mon)
-        total_w = max(320, panel_x - mon.x)
+        total_w = max(320, mon.width)
         total_h = self.pop_headroom + self.cfg["bar_height"] + self.bottom_margin
+
+        # Jobb oldali Windows 11 obszidián rendszertálca zónák számítása
+        show_w = 12
+        clock_w = 82
+        quick_w = 104 if self.sys_state.get("bat_pct") is not None else 62
+        chev_w = 28
+        gap = 4
+
+        rx = total_w - show_w
+        zones = [{"kind": "show_desktop", "x": rx, "w": show_w}]
+        rx -= gap + clock_w
+        zones.append({"kind": "clock", "x": rx, "w": clock_w})
+        rx -= gap + quick_w
+        zones.append({"kind": "quick", "x": rx, "w": quick_w})
+        rx -= gap + chev_w
+        zones.append({"kind": "chevron", "x": rx, "w": chev_w})
+        self.tray_zones = zones
         return mon, total_w, total_h
 
     def relayout(self):
@@ -994,6 +1075,14 @@ class TurulDockBar(Gtk.Window):
                 return i
         return -1
 
+    def _hit_tray(self, px, py):
+        if py < 2:
+            return None
+        for z in self.tray_zones:
+            if z["x"] <= px <= z["x"] + z["w"]:
+                return z["kind"]
+        return None
+
     def _start_anim(self):
         if self.anim_id is None:
             self.anim_id = GLib.timeout_add(16, self._tick_anim)
@@ -1001,12 +1090,10 @@ class TurulDockBar(Gtk.Window):
     def _tick_anim(self):
         settled = True
         for i, item in enumerate(self.items):
-            if item["kind"] not in ("app", "start"):
+            if item["kind"] != "app":
                 target = 1.0
             elif i == self.hover_idx:
-                target = 1.24
-            elif abs(i - self.hover_idx) == 1 and self.hover_idx >= 0:
-                target = 1.07
+                target = 1.11
             else:
                 target = 1.0
             cur = self.scales[i]
@@ -1024,6 +1111,10 @@ class TurulDockBar(Gtk.Window):
 
     def on_motion(self, _w, ev):
         idx = self._hit_item(ev.x, ev.y)
+        th = self._hit_tray(ev.x, ev.y) if idx < 0 else None
+        if th != self.tray_hover:
+            self.tray_hover = th
+            self.da.queue_draw()
         if idx != self.hover_idx:
             self.hover_idx = idx
             self._start_anim()
@@ -1089,6 +1180,8 @@ class TurulDockBar(Gtk.Window):
 
     def on_leave(self, _w, ev):
         self.hover_idx = -1
+        if self.tray_hover is not None:
+            self.tray_hover = None
         self._start_anim()
         self._update_input_shape()
         if self.preview_timer:
@@ -1102,6 +1195,11 @@ class TurulDockBar(Gtk.Window):
                 self.preview_anchor_idx = -1
 
     def on_scroll(self, _w, ev):
+        if self._hit_tray(ev.x, ev.y) == "quick":
+            delta = "+5%" if ev.direction == Gdk.ScrollDirection.UP else "-5%"
+            subprocess.Popen(["pactl", "set-sink-volume", "@DEFAULT_SINK@", delta], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            GLib.timeout_add(80, self._refresh_sys_state)
+            return
         idx = self._hit_item(ev.x, ev.y)
         if idx < 0:
             return
@@ -1117,6 +1215,26 @@ class TurulDockBar(Gtk.Window):
         nxt.activate(ts)
 
     def on_button_press(self, _w, ev):
+        th = self._hit_tray(ev.x, ev.y)
+        if th is not None:
+            self.preview.hide()
+            if th == "chevron" and ev.button == 1:
+                subprocess.Popen(["/usr/local/bin/turulos-tray-drawer"], start_new_session=True)
+            elif th == "quick":
+                if ev.button == 1:
+                    subprocess.Popen(["/usr/local/bin/turulos-control-panel"], start_new_session=True)
+                elif ev.button == 2:
+                    subprocess.Popen(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "toggle"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    GLib.timeout_add(80, self._refresh_sys_state)
+            elif th == "clock" and ev.button == 1:
+                subprocess.Popen(["/usr/local/bin/turulos-calendar"], start_new_session=True)
+            elif th == "show_desktop" and ev.button == 1:
+                try:
+                    self.screen_wnck.toggle_showing_desktop(not self.screen_wnck.get_showing_desktop())
+                except Exception:
+                    pass
+            return
+
         idx = self._hit_item(ev.x, ev.y)
         if idx < 0:
             return
@@ -1262,9 +1380,9 @@ class TurulDockBar(Gtk.Window):
                 cr.show_text("Keresés")
                 continue
 
-            sc = self.scales[i]
+            sc = 1.0 if kind == "start" else self.scales[i]
             cx = ix + iw / 2.0
-            lift = (sc - 1.0) * 34.0
+            lift = 0.0 if kind == "start" else (sc - 1.0) * 10.0
             draw_sz = icon_base * sc
             cy = bar_y + (bar_h - 4) / 2.0 - lift
 
@@ -1318,7 +1436,135 @@ class TurulDockBar(Gtk.Window):
                     cr.set_source_rgba(0.72, 0.82, 0.95, 0.86)
                     rounded_rect_path(cr, cx - ind_w / 2.0, ind_y, ind_w, 3.0, 1.5)
                     cr.fill()
+
+        self._draw_tray_area(cr, bar_y, bar_h)
         return False
+
+    def _draw_tray_area(self, cr, bar_y, bar_h):
+        pill_h = bar_h - 12
+        pill_y = bar_y + 6
+        now = datetime.datetime.now()
+        for z in self.tray_zones:
+            zk = z["kind"]
+            zx = z["x"]
+            zw = z["w"]
+            hov = self.tray_hover == zk
+
+            if zk == "show_desktop":
+                if hov:
+                    cr.set_source_rgba(0.22, 0.74, 0.97, 0.18)
+                    cr.rectangle(zx, bar_y + 2, zw, bar_h - 2)
+                    cr.fill()
+                cr.set_source_rgba(1.0, 1.0, 1.0, 0.36 if hov else 0.16)
+                cr.set_line_width(1.0)
+                cr.move_to(zx + 0.5, bar_y + 13)
+                cr.line_to(zx + 0.5, bar_y + bar_h - 13)
+                cr.stroke()
+                continue
+
+            if hov:
+                rounded_rect_path(cr, zx, pill_y, zw, pill_h, 9)
+                cr.set_source_rgba(1.0, 1.0, 1.0, 0.10)
+                cr.fill_preserve()
+                cr.set_line_width(1.0)
+                cr.set_source_rgba(0.22, 0.74, 0.97, 0.35)
+                cr.stroke()
+
+            cy = bar_y + bar_h / 2.0
+            if zk == "chevron":
+                cx = zx + zw / 2.0
+                cr.set_source_rgba(0.92, 0.95, 0.99, 0.98 if hov else 0.78)
+                cr.set_line_width(1.7)
+                cr.set_line_cap(cairo.LINE_CAP_ROUND)
+                cr.set_line_join(cairo.LINE_JOIN_ROUND)
+                cr.move_to(cx - 4.2, cy + 2.0)
+                cr.line_to(cx, cy - 2.2)
+                cr.line_to(cx + 4.2, cy + 2.0)
+                cr.stroke()
+
+            elif zk == "quick":
+                # Network icon (Ethernet or Wi-Fi)
+                nx = zx + 17
+                cr.set_source_rgba(0.90, 0.95, 1.0, 0.95)
+                cr.set_line_width(1.5)
+                if self.sys_state.get("net") == "wifi":
+                    for rad in (2.5, 5.2, 7.8):
+                        cr.arc(nx, cy + 4.0, rad, -2.35, -0.79)
+                        cr.stroke()
+                    cr.arc(nx, cy + 4.5, 1.3, 0, 2 * math.pi)
+                    cr.fill()
+                else:
+                    # Crisp monitor/ethernet glyph
+                    rounded_rect_path(cr, nx - 6.5, cy - 5.2, 13.0, 9.0, 1.8)
+                    cr.stroke()
+                    cr.move_to(nx - 2.8, cy + 5.6)
+                    cr.line_to(nx + 2.8, cy + 5.6)
+                    cr.stroke()
+
+                # Volume icon
+                vx = zx + 42
+                cr.set_source_rgba(0.90, 0.95, 1.0, 0.95)
+                cr.move_to(vx - 6, cy - 2.5)
+                cr.line_to(vx - 3, cy - 2.5)
+                cr.line_to(vx + 0.8, cy - 5.5)
+                cr.line_to(vx + 0.8, cy + 5.5)
+                cr.line_to(vx - 3, cy + 2.5)
+                cr.line_to(vx - 6, cy + 2.5)
+                cr.close_path()
+                cr.fill()
+                if self.sys_state.get("muted") or self.sys_state.get("vol", 0) == 0:
+                    cr.set_source_rgba(0.97, 0.44, 0.44, 0.95)
+                    cr.set_line_width(1.6)
+                    cr.move_to(vx + 3.0, cy - 2.8)
+                    cr.line_to(vx + 7.2, cy + 2.8)
+                    cr.move_to(vx + 7.2, cy - 2.8)
+                    cr.line_to(vx + 3.0, cy + 2.8)
+                    cr.stroke()
+                else:
+                    cr.set_source_rgba(0.56, 0.84, 0.99, 0.92)
+                    cr.set_line_width(1.4)
+                    cr.arc(vx + 1.2, cy, 3.6, -0.85, 0.85)
+                    cr.stroke()
+                    if self.sys_state.get("vol", 0) > 45:
+                        cr.arc(vx + 1.2, cy, 6.2, -0.85, 0.85)
+                        cr.stroke()
+
+                # Laptop-only battery icon + %
+                bat = self.sys_state.get("bat_pct")
+                if bat is not None:
+                    bx = zx + 64
+                    cr.set_source_rgba(0.90, 0.95, 1.0, 0.92)
+                    cr.set_line_width(1.3)
+                    rounded_rect_path(cr, bx, cy - 4.2, 13.0, 8.4, 1.6)
+                    cr.stroke()
+                    cr.rectangle(bx + 13.2, cy - 1.8, 1.6, 3.6)
+                    cr.fill()
+                    fill_w = max(1.5, 9.8 * min(100, max(0, bat)) / 100.0)
+                    cr.set_source_rgba(0.29, 0.87, 0.50, 0.95)
+                    cr.rectangle(bx + 1.6, cy - 2.6, fill_w, 5.2)
+                    cr.fill()
+                    cr.select_font_face("Inter", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
+                    cr.set_font_size(10.0)
+                    cr.set_source_rgba(0.86, 0.91, 0.97, 0.92)
+                    cr.move_to(bx + 17, cy + 3.5)
+                    cr.show_text(f"{bat}%")
+
+            elif zk == "clock":
+                t_str = now.strftime("%H:%M")
+                d_str = now.strftime("%Y.%m.%d.")
+                cr.select_font_face("Inter", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+                cr.set_font_size(11.5)
+                ext_t = cr.text_extents(t_str)
+                cr.set_source_rgba(0.96, 0.98, 1.0, 0.98)
+                cr.move_to(zx + zw - 8 - ext_t.width, bar_y + 19.5)
+                cr.show_text(t_str)
+
+                cr.select_font_face("Inter", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
+                cr.set_font_size(10.0)
+                ext_d = cr.text_extents(d_str)
+                cr.set_source_rgba(0.64, 0.72, 0.84, 0.92)
+                cr.move_to(zx + zw - 8 - ext_d.width, bar_y + 34.0)
+                cr.show_text(d_str)
 
 
 def main():
@@ -1328,6 +1574,7 @@ def main():
             old_pid = int(open(PID_FILE).read().strip())
             if old_pid != os.getpid():
                 os.kill(old_pid, signal.SIGTERM)
+                time.sleep(0.12)
         except Exception:
             pass
     try:
@@ -1335,6 +1582,15 @@ def main():
             f.write(str(os.getpid()))
     except Exception:
         pass
+
+    def _cleanup_pid():
+        try:
+            if os.path.exists(PID_FILE) and open(PID_FILE).read().strip() == str(os.getpid()):
+                os.remove(PID_FILE)
+        except Exception:
+            pass
+
+    atexit.register(_cleanup_pid)
 
     dock = TurulDockBar()
     dock.show_all()

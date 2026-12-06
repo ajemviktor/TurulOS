@@ -234,12 +234,19 @@ def apply_layout(layout_id: str) -> None:
     set_plank_autostart(cfg["use_plank"])
     subprocess.run(["pkill", "-x", "plank"], check=False)
     subprocess.run(["pkill", "-f", "/usr/local/bin/turulos-dockbar"], check=False)
+    time.sleep(0.25)
     if cfg["use_plank"]:
         plank_path = "net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/"
         subprocess.run(["gsettings", "set", plank_path, "alignment", "center"], check=False)
         subprocess.run(["gsettings", "set", plank_path, "offset", "0"], check=False)
         subprocess.Popen(["/usr/local/bin/turulos-plank-start"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     else:
+        subprocess.run(["pkill", "-x", "xfce4-panel"], check=False)
+        if os.path.exists("/tmp/turulos-dockbar.pid"):
+            try:
+                os.remove("/tmp/turulos-dockbar.pid")
+            except Exception:
+                pass
         subprocess.Popen(["/usr/local/bin/turulos-dockbar"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
     # Panel lekerekítés szinkronizálása az elrendezéshez
@@ -259,7 +266,8 @@ def apply_layout(layout_id: str) -> None:
             + panel_css
         )
 
-    subprocess.Popen(["xfce4-panel"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    if cfg["use_plank"]:
+        subprocess.Popen(["xfce4-panel"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 
 def apply_sizes(
