@@ -1,0 +1,601 @@
+#!/usr/bin/env python3
+import datetime
+import math
+import os
+import subprocess
+
+os.environ.setdefault("XCURSOR_THEME", "Turul-Win-Dark")
+os.environ.setdefault("XCURSOR_SIZE", "32")
+
+import cairo
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+gi.require_version("GdkPixbuf", "2.0")
+gi.require_version("LightDM", "1")
+from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, LightDM
+
+BG_PATH = "/usr/share/backgrounds/turulos/turulos-obsidian.png"
+LOGO_PATH = "/usr/share/icons/hicolor/128x128/apps/turulos-logo.png"
+
+HU_DAYS = ["hétfő", "kedd", "szerda", "csütörtök", "péntek", "szombat", "vasárnap"]
+HU_MONTHS = ["", "jan.", "feb.", "márc.", "ápr.", "máj.", "jún.", "júl.", "aug.", "szept.", "okt.", "nov.", "dec."]
+
+GREETER_CSS = b"""
+window, GtkWindow {
+  background-color: #05070c;
+  color: #f8fafc;
+  font-family: Inter, Sans;
+}
+.top-pill {
+  background-image: none;
+  background-color: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  box-shadow: none;
+  color: #f1f5f9;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 4px 11px;
+  min-height: 22px;
+}
+.top-pill:hover {
+  background-color: rgba(255, 255, 255, 0.24);
+}
+.top-circle {
+  background-image: none;
+  background-color: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  box-shadow: none;
+  color: #f8fafc;
+  font-size: 13px;
+  font-weight: bold;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+}
+.top-circle:hover {
+  background-color: rgba(255, 255, 255, 0.26);
+}
+.power-circle:hover {
+  background-color: rgba(239, 68, 68, 0.55);
+  border-color: rgba(239, 68, 68, 0.85);
+}
+.user-title {
+  color: #f8fafc;
+  font-size: 15px;
+  font-weight: 700;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+}
+.pw-pill {
+  background-image: none;
+  background-color: rgba(148, 163, 184, 0.30);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  padding: 2px 5px 2px 12px;
+}
+.pw-pill.focused {
+  background-color: rgba(148, 163, 184, 0.38);
+  border-color: rgba(255, 255, 255, 0.55);
+}
+.pw-entry {
+  background: transparent;
+  background-image: none;
+  background-color: transparent;
+  border: none;
+  box-shadow: none;
+  outline-width: 0;
+  color: #ffffff;
+  caret-color: #38bdf8;
+  font-size: 13px;
+  min-width: 162px;
+  min-height: 28px;
+  padding: 0 4px;
+}
+.avatar-btn {
+  background: transparent;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+}
+.pw-submit {
+  background-image: none;
+  background-color: rgba(255, 255, 255, 0.24);
+  border: none;
+  box-shadow: none;
+  border-radius: 999px;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: bold;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+}
+.pw-submit:hover {
+  background-color: rgba(56, 189, 248, 0.72);
+}
+.hint-circle {
+  background-image: none;
+  background-color: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  border-radius: 999px;
+  box-shadow: none;
+  color: #f1f5f9;
+  font-size: 12px;
+  font-weight: 700;
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0;
+}
+.hint-circle:hover {
+  background-color: rgba(255, 255, 255, 0.28);
+}
+.status-normal {
+  color: rgba(226, 232, 240, 0.85);
+  font-size: 11.5px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+.status-hint {
+  color: #7dd3fc;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+.status-error {
+  color: #fca5a5;
+  font-size: 12px;
+  font-weight: 600;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+}
+"""
+
+
+class TurulGreeter(Gtk.Window):
+    def __init__(self):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        self.set_decorated(False)
+        self.set_app_paintable(True)
+
+        prov = Gtk.CssProvider()
+        prov.load_from_data(GREETER_CSS)
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+
+        self.greeter = LightDM.Greeter()
+        self.greeter.connect("show-prompt", self.on_show_prompt)
+        self.greeter.connect("show-message", self.on_show_message)
+        self.greeter.connect("authentication-complete", self.on_auth_complete)
+        try:
+            self.greeter.connect_to_daemon_sync()
+        except Exception:
+            pass
+
+        self.users = self._load_users()
+        self.user_idx = 0
+        self.sessions = self._load_sessions()
+        self.session_idx = self._default_session_idx()
+        self.show_hint = False
+        self.prompt_ready = False
+        self.pending_password = None
+        self.is_logging_in = False
+
+        self.raw_bg = None
+        if os.path.isfile(BG_PATH):
+            try:
+                self.raw_bg = GdkPixbuf.Pixbuf.new_from_file(BG_PATH)
+            except Exception:
+                self.raw_bg = None
+        self.scaled_bg = None
+        self.scaled_size = (0, 0)
+
+        self.logo_pb = None
+        if os.path.isfile(LOGO_PATH):
+            try:
+                self.logo_pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(LOGO_PATH, 42, 42, True)
+            except Exception:
+                self.logo_pb = None
+
+        self._build_ui()
+        self._apply_cursor_and_kb()
+
+        scr = self.get_screen()
+        scr.connect("size-changed", lambda *_: self._fit_screen())
+        self.connect("realize", self.on_realize)
+        self.connect("map-event", lambda *_: GLib.idle_add(self._focus_entry))
+        self.connect("button-press-event", lambda *_: self._focus_entry())
+
+        self._fit_screen()
+        self._start_auth()
+        GLib.timeout_add_seconds(1, self._tick_clock)
+
+    def _load_users(self):
+        out = []
+        try:
+            for u in LightDM.UserList.get_instance().get_users():
+                uname = u.get_name()
+                dname = u.get_display_name() or uname
+                if uname:
+                    out.append((uname, dname))
+        except Exception:
+            pass
+        if not out:
+            out.append(("user", "TurulOS"))
+        return out
+
+    def _load_sessions(self):
+        out = []
+        try:
+            for s in LightDM.get_sessions():
+                key = s.get_key()
+                name = s.get_name() or key
+                if key:
+                    out.append((key, name))
+        except Exception:
+            pass
+        if not out:
+            out.append(("xfce", "Xfce Session"))
+        return out
+
+    def _default_session_idx(self):
+        for i, (key, _) in enumerate(self.sessions):
+            if "xfce" in key.lower():
+                return i
+        return 0
+
+    def _active_user(self):
+        return self.users[self.user_idx]
+
+    def _apply_cursor_and_kb(self):
+        try:
+            subprocess.Popen(["xsetroot", "-cursor_name", "left_ptr"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except Exception:
+            pass
+        try:
+            subprocess.Popen(["setxkbmap", "hu"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except Exception:
+            pass
+
+    def _build_ui(self):
+        overlay = Gtk.Overlay()
+        self.add(overlay)
+
+        self.bg_area = Gtk.DrawingArea()
+        self.bg_area.connect("draw", self.on_draw_bg)
+        overlay.add(self.bg_area)
+
+        # Top-right subtle macOS controls
+        top_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        top_box.set_halign(Gtk.Align.END)
+        top_box.set_valign(Gtk.Align.START)
+        top_box.set_margin_top(18)
+        top_box.set_margin_end(24)
+
+        self.kb_btn = Gtk.Button(label="HU")
+        self.kb_btn.get_style_context().add_class("top-pill")
+        self.kb_btn.connect("clicked", self.on_kb_cycle)
+        top_box.pack_start(self.kb_btn, False, False, 0)
+
+        self.sess_btn = Gtk.Button(label=self.sessions[self.session_idx][1])
+        self.sess_btn.get_style_context().add_class("top-pill")
+        self.sess_btn.connect("clicked", self.on_session_cycle)
+        top_box.pack_start(self.sess_btn, False, False, 0)
+
+        btn_reboot = Gtk.Button(label="↻")
+        btn_reboot.set_tooltip_text("Újraindítás")
+        btn_reboot.get_style_context().add_class("top-circle")
+        btn_reboot.connect("clicked", lambda *_: self._do_power("restart"))
+        top_box.pack_start(btn_reboot, False, False, 0)
+
+        btn_power = Gtk.Button(label="⏻")
+        btn_power.set_tooltip_text("Kikapcsolás")
+        btn_power.get_style_context().add_class("top-circle")
+        btn_power.get_style_context().add_class("power-circle")
+        btn_power.connect("clicked", lambda *_: self._do_power("shutdown"))
+        top_box.pack_start(btn_power, False, False, 0)
+        overlay.add_overlay(top_box)
+
+        # Bottom-center lockscreen login cluster
+        self.login_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.login_box.set_halign(Gtk.Align.CENTER)
+        self.login_box.set_valign(Gtk.Align.END)
+        self.login_box.set_margin_bottom(68)
+
+        avatar_btn = Gtk.Button()
+        avatar_btn.set_relief(Gtk.ReliefStyle.NONE)
+        avatar_btn.get_style_context().add_class("avatar-btn")
+        avatar_btn.set_halign(Gtk.Align.CENTER)
+        avatar_da = Gtk.DrawingArea()
+        avatar_da.set_size_request(64, 64)
+        avatar_da.connect("draw", self.on_draw_avatar)
+        avatar_btn.add(avatar_da)
+        avatar_btn.connect("clicked", self.on_user_cycle)
+        self.login_box.pack_start(avatar_btn, False, False, 0)
+
+        self.user_lbl = Gtk.Label(label=self._active_user()[1])
+        self.user_lbl.get_style_context().add_class("user-title")
+        self.login_box.pack_start(self.user_lbl, False, False, 0)
+
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        row.set_halign(Gtk.Align.CENTER)
+
+        spacer = Gtk.Box()
+        spacer.set_size_request(26, 26)
+        row.pack_start(spacer, False, False, 0)
+
+        self.pw_pill = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+        self.pw_pill.get_style_context().add_class("pw-pill")
+        self.pw_pill.get_style_context().add_class("focused")
+
+        self.pw_entry = Gtk.Entry()
+        self.pw_entry.set_visibility(False)
+        self.pw_entry.set_placeholder_text("Jelszó megadása")
+        self.pw_entry.set_alignment(0.5)
+        self.pw_entry.get_style_context().add_class("pw-entry")
+        self.pw_entry.connect("activate", lambda *_: self.submit_login())
+        self.pw_entry.connect("changed", self.on_pw_changed)
+        self.pw_entry.connect("focus-in-event", lambda *_: self.pw_pill.get_style_context().add_class("focused"))
+        self.pw_entry.connect("focus-out-event", lambda *_: self.pw_pill.get_style_context().remove_class("focused"))
+        self.pw_pill.pack_start(self.pw_entry, True, True, 0)
+
+        self.submit_btn = Gtk.Button(label="→")
+        self.submit_btn.get_style_context().add_class("pw-submit")
+        self.submit_btn.connect("clicked", lambda *_: self.submit_login())
+        self.pw_pill.pack_end(self.submit_btn, False, False, 0)
+        row.pack_start(self.pw_pill, False, False, 0)
+
+        hint_btn = Gtk.Button(label="?")
+        hint_btn.set_tooltip_text("Belépési adatok")
+        hint_btn.get_style_context().add_class("hint-circle")
+        hint_btn.connect("clicked", self.on_toggle_hint)
+        row.pack_start(hint_btn, False, False, 0)
+        self.login_box.pack_start(row, False, False, 0)
+
+        self.status_lbl = Gtk.Label(label="A bejelentkezéshez adja meg a jelszót")
+        self.status_lbl.get_style_context().add_class("status-normal")
+        self.login_box.pack_start(self.status_lbl, False, False, 0)
+
+        overlay.add_overlay(self.login_box)
+
+    def _fit_screen(self):
+        disp = Gdk.Display.get_default()
+        scr = disp.get_default_screen()
+        w = max(800, scr.get_width())
+        h = max(600, scr.get_height())
+        self.set_size_request(w, h)
+        self.resize(w, h)
+        self.move(0, 0)
+        self.login_box.set_margin_bottom(max(44, int(h * 0.08)))
+        self.bg_area.queue_draw()
+
+    def on_realize(self, *_):
+        gdk_win = self.get_window()
+        if gdk_win:
+            disp = Gdk.Display.get_default()
+            cur = Gdk.Cursor.new_from_name(disp, "left_ptr") or Gdk.Cursor.new_for_display(disp, Gdk.CursorType.LEFT_PTR)
+            if cur:
+                gdk_win.set_cursor(cur)
+        GLib.timeout_add(120, self._focus_entry)
+
+    def _focus_entry(self):
+        gdk_win = self.get_window()
+        if gdk_win:
+            gdk_win.focus(Gdk.CURRENT_TIME)
+        self.pw_entry.grab_focus()
+        return False
+
+    def _tick_clock(self):
+        self.bg_area.queue_draw()
+        return True
+
+    def _ensure_scaled_bg(self, w, h):
+        if self.raw_bg is None:
+            return None
+        if self.scaled_size == (w, h) and self.scaled_bg is not None:
+            return self.scaled_bg
+        pw, ph = self.raw_bg.get_width(), self.raw_bg.get_height()
+        scale = max(w / max(1, pw), h / max(1, ph))
+        sw, sh = max(1, int(round(pw * scale))), max(1, int(round(ph * scale)))
+        scaled = self.raw_bg.scale_simple(sw, sh, GdkPixbuf.InterpType.BILINEAR)
+        cx = max(0, (sw - w) // 2)
+        cy = max(0, (sh - h) // 2)
+        cw = min(w, sw - cx)
+        ch = min(h, sh - cy)
+        self.scaled_bg = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, scaled.get_has_alpha(), 8, w, h)
+        scaled.copy_area(cx, cy, cw, ch, self.scaled_bg, 0, 0)
+        self.scaled_size = (w, h)
+        return self.scaled_bg
+
+    def on_draw_bg(self, widget, cr):
+        a = widget.get_allocation()
+        w, h = a.width, a.height
+        bg = self._ensure_scaled_bg(w, h)
+        if bg is not None:
+            Gdk.cairo_set_source_pixbuf(cr, bg, 0, 0)
+            cr.paint()
+        else:
+            cr.set_source_rgb(0.03, 0.04, 0.08)
+            cr.paint()
+
+        # Subtle top & bottom vignettes matching Image 3 contrast
+        top_g = cairo.LinearGradient(0, 0, 0, h * 0.34)
+        top_g.add_color_stop_rgba(0, 0.02, 0.03, 0.06, 0.42)
+        top_g.add_color_stop_rgba(1, 0.02, 0.03, 0.06, 0.0)
+        cr.set_source(top_g)
+        cr.rectangle(0, 0, w, h * 0.34)
+        cr.fill()
+
+        bot_g = cairo.LinearGradient(0, h * 0.62, 0, h)
+        bot_g.add_color_stop_rgba(0, 0.02, 0.03, 0.06, 0.0)
+        bot_g.add_color_stop_rgba(1, 0.02, 0.03, 0.06, 0.62)
+        cr.set_source(bot_g)
+        cr.rectangle(0, h * 0.62, w, h * 0.38)
+        cr.fill()
+
+        # Top-center macOS lockscreen date + giant frosted clock
+        now = datetime.datetime.now()
+        date_str = f"{HU_DAYS[now.weekday()].capitalize()}, {HU_MONTHS[now.month]} {now.day}."
+        time_str = now.strftime("%H:%M")
+
+        top_y = max(56, int(h * 0.095))
+        date_sz = max(18.0, min(26.0, h * 0.023))
+        clock_sz = max(72.0, min(132.0, h * 0.118))
+
+        cr.select_font_face("Inter", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+        cr.set_font_size(date_sz)
+        de = cr.text_extents(date_str)
+        cr.set_source_rgba(0.95, 0.97, 1.0, 0.90)
+        cr.move_to((w - de.width) / 2.0 - de.x_bearing, top_y)
+        cr.show_text(date_str)
+
+        cr.set_font_size(clock_sz)
+        te = cr.text_extents(time_str)
+        clock_y = top_y + clock_sz * 0.92 + 6
+        cr.set_source_rgba(0.96, 0.98, 1.0, 0.86)
+        cr.move_to((w - te.width) / 2.0 - te.x_bearing, clock_y)
+        cr.show_text(time_str)
+        return False
+
+    def on_draw_avatar(self, widget, cr):
+        a = widget.get_allocation()
+        cx, cy = a.width / 2.0, a.height / 2.0
+        r = min(a.width, a.height) / 2.0 - 2.0
+        cr.arc(cx, cy, r, 0, 2 * math.pi)
+        cr.set_source_rgba(0.05, 0.08, 0.14, 0.88)
+        cr.fill_preserve()
+        cr.set_line_width(1.6)
+        cr.set_source_rgba(1.0, 1.0, 1.0, 0.40)
+        cr.stroke()
+        if self.logo_pb is not None:
+            lw, lh = self.logo_pb.get_width(), self.logo_pb.get_height()
+            Gdk.cairo_set_source_pixbuf(cr, self.logo_pb, cx - lw / 2.0, cy - lh / 2.0)
+            cr.paint()
+        return False
+
+    def _set_status(self, text, mode="normal"):
+        sc = self.status_lbl.get_style_context()
+        for c in ("status-normal", "status-hint", "status-error"):
+            sc.remove_class(c)
+        sc.add_class(f"status-{mode}")
+        self.status_lbl.set_text(text)
+
+    def _start_auth(self):
+        self.prompt_ready = False
+        try:
+            if self.greeter.get_in_authentication():
+                self.greeter.cancel_authentication()
+        except Exception:
+            pass
+        try:
+            self.greeter.authenticate(self._active_user()[0])
+        except Exception:
+            pass
+
+    def on_show_prompt(self, _greeter, _text, _ptype):
+        self.prompt_ready = True
+        if self.pending_password is not None:
+            pw = self.pending_password
+            self.pending_password = None
+            self.prompt_ready = False
+            try:
+                self.greeter.respond(pw)
+            except Exception:
+                pass
+
+    def on_show_message(self, _greeter, text, _mtype):
+        if text:
+            self._set_status(text, "normal")
+
+    def on_pw_changed(self, entry):
+        entry.set_alignment(0.0 if entry.get_text() else 0.5)
+
+    def submit_login(self):
+        if self.is_logging_in:
+            return
+        self.is_logging_in = True
+        pw = self.pw_entry.get_text()
+        self._set_status("Bejelentkezés…", "normal")
+        if self.prompt_ready:
+            self.prompt_ready = False
+            try:
+                self.greeter.respond(pw)
+            except Exception:
+                self.is_logging_in = False
+        else:
+            self.pending_password = pw
+            try:
+                if not self.greeter.get_in_authentication():
+                    self.greeter.authenticate(self._active_user()[0])
+            except Exception:
+                self.is_logging_in = False
+
+    def on_auth_complete(self, greeter):
+        self.is_logging_in = False
+        if greeter.get_is_authenticated():
+            key = self.sessions[self.session_idx][0]
+            try:
+                greeter.start_session_sync(key)
+                return
+            except Exception:
+                try:
+                    greeter.start_session_sync("xfce")
+                    return
+                except Exception:
+                    pass
+        self.pw_entry.set_text("")
+        self.pending_password = None
+        self._set_status("Hibás jelszó, próbáld újra", "error")
+        self._start_auth()
+        self._focus_entry()
+
+    def on_toggle_hint(self, *_):
+        self.show_hint = not self.show_hint
+        if self.show_hint:
+            uname = self._active_user()[0]
+            self._set_status(f"Felhasználó: {uname}  •  Alapértelmezett jelszó: live", "hint")
+        else:
+            self._set_status("A bejelentkezéshez adja meg a jelszót", "normal")
+        self._focus_entry()
+
+    def on_user_cycle(self, *_):
+        if len(self.users) > 1:
+            self.user_idx = (self.user_idx + 1) % len(self.users)
+            self.user_lbl.set_text(self._active_user()[1])
+            self.pw_entry.set_text("")
+            self.pending_password = None
+            self._start_auth()
+        self._focus_entry()
+
+    def on_session_cycle(self, *_):
+        if len(self.sessions) > 1:
+            self.session_idx = (self.session_idx + 1) % len(self.sessions)
+            self.sess_btn.set_label(self.sessions[self.session_idx][1])
+        self._focus_entry()
+
+    def on_kb_cycle(self, *_):
+        cur = self.kb_btn.get_label()
+        nxt = "US" if cur == "HU" else "HU"
+        self.kb_btn.set_label(nxt)
+        try:
+            subprocess.Popen(["setxkbmap", nxt.lower()], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except Exception:
+            pass
+        self._focus_entry()
+
+    def _do_power(self, action):
+        try:
+            if action == "restart" and LightDM.get_can_restart():
+                LightDM.restart()
+            elif action == "shutdown" and LightDM.get_can_shutdown():
+                LightDM.shutdown()
+        except Exception:
+            pass
+
+
+if __name__ == "__main__":
+    win = TurulGreeter()
+    win.show_all()
+    Gtk.main()

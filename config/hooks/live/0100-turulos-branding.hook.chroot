@@ -214,17 +214,12 @@ cp -f /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/*.xml \
       /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/
 cp -f /etc/skel/.config/xfce4/panel/whiskermenu-1.rc /etc/xdg/xfce4/panel/whiskermenu-1.rc
 
-# SDDM és ikon-gyorsítótár frissítése
+# LightDM és ikon-gyorsítótár frissítése
 for idir in /usr/share/icons/TurulOS-Icons /usr/share/icons/TurulOS-Icons-dark /usr/share/icons/Turul-Win-Dark; do
   [ -d "${idir}" ] && gtk-update-icon-cache -f "${idir}" >/dev/null 2>&1 || true
 done
-if [ -d /usr/share/sddm/themes/turulos-lock ]; then
-  cp -f /usr/share/backgrounds/turulos/turulos-obsidian.png /usr/share/sddm/themes/turulos-lock/turulos-obsidian.png 2>/dev/null || true
-  cp -f /usr/share/icons/hicolor/128x128/apps/turulos-logo.png /usr/share/sddm/themes/turulos-lock/turulos-logo.png 2>/dev/null || true
-  chmod -R a+rX /usr/share/sddm/themes/turulos-lock
-fi
-ln -sf /usr/lib/systemd/system/sddm.service /etc/systemd/system/display-manager.service 2>/dev/null || true
-systemctl enable sddm.service 2>/dev/null || true
+ln -sf /usr/lib/systemd/system/lightdm.service /etc/systemd/system/display-manager.service 2>/dev/null || true
+systemctl enable lightdm.service 2>/dev/null || true
 systemctl set-default graphical.target 2>/dev/null || true
 
 # 9. RAM-, CPU- és 32 GB tárhely-optimalizáció

@@ -1,0 +1,5 @@
+[Desktop Entry]
+Name=TurulOS Greeter
+Comment=macOS-stílusú obszidián bejelentkező képernyő a TurulOS-hez
+Exec=/usr/local/bin/turulos-greeter
+Type=Application

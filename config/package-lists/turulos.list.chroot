@@ -42,9 +42,9 @@ xfce4-whiskermenu-plugin
 gir1.2-wnck-3.0
 xfce4-genmon-plugin
 xfce4-notifyd
-sddm
-qml6-module-qtquick
-qml6-module-qtqml-workerscript
+lightdm
+lightdm-gtk-greeter
+gir1.2-lightdm-1
 xdg-user-dirs
 xdg-utils
 gvfs

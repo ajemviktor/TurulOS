@@ -19,6 +19,7 @@ jobs:
       - name: Install TurulOS modern squircle icon theme (WhiteSur base)
         run: |
           python3 -m py_compile \
+            config/includes.chroot/usr/local/bin/turulos-greeter \
             config/includes.chroot/usr/local/bin/turulos-spotlight \
             config/includes.chroot/usr/local/bin/turulos-calendar \
             config/includes.chroot/usr/local/bin/turulos-dockbar \
