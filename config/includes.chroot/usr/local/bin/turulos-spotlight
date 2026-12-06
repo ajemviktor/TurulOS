@@ -9,10 +9,11 @@ import re
 import shlex
 import subprocess
 
+import cairo
 import gi
 
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gdk, Gtk
+from gi.repository import Gdk, GLib, Gtk
 
 APP_DIRS = [
     os.path.expanduser("~/.local/share/applications"),
@@ -197,13 +198,15 @@ class SpotlightWindow(Gtk.Window):
         self.set_skip_taskbar_hint(True)
         self.set_skip_pager_hint(True)
         self.set_resizable(False)
+        self.set_size_request(620, -1)
         self.set_border_width(14)
 
         screen = self.get_screen()
         visual = screen.get_rgba_visual()
-        if visual is not None and screen.is_composited():
+        if visual is not None:
             self.set_visual(visual)
         self.set_app_paintable(True)
+        self.connect("draw", self.on_draw_bg)
 
         provider = Gtk.CssProvider()
         provider.load_from_data(SPOT_CSS)
@@ -239,6 +242,27 @@ class SpotlightWindow(Gtk.Window):
         self.connect("focus-out-event", lambda *_: Gtk.main_quit())
         self.populate("")
         self.center_top()
+
+    def on_draw_bg(self, widget, cr):
+        a = widget.get_allocation()
+        cr.set_operator(cairo.OPERATOR_SOURCE)
+        cr.set_source_rgba(0, 0, 0, 0)
+        cr.paint()
+        cr.set_operator(cairo.OPERATOR_OVER)
+        r = 18.0
+        w, h = float(a.width), float(a.height)
+        cr.new_sub_path()
+        cr.arc(w - r - 1, r + 1, r, -math.pi / 2.0, 0.0)
+        cr.arc(w - r - 1, h - r - 1, r, 0.0, math.pi / 2.0)
+        cr.arc(r + 1, h - r - 1, r, math.pi / 2.0, math.pi)
+        cr.arc(r + 1, r + 1, r, math.pi, 3.0 * math.pi / 2.0)
+        cr.close_path()
+        cr.set_source_rgba(0.05, 0.07, 0.12, 0.95)
+        cr.fill_preserve()
+        cr.set_line_width(1.2)
+        cr.set_source_rgba(0.22, 0.74, 0.97, 0.45)
+        cr.stroke()
+        return False
 
     def center_top(self):
         disp = Gdk.Display.get_default()
@@ -367,9 +391,6 @@ class SpotlightWindow(Gtk.Window):
     def on_row_activated(self, _lb, row):
         if row and 0 <= row.get_index() < len(self.items):
             self.launch_item(self.items[row.get_index()])
-
-
-from gi.repository import GLib
 
 
 def main():

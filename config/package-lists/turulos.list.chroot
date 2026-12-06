@@ -64,6 +64,8 @@ plymouth
 plymouth-themes
 
 # Rendszereszközök és hálózat
+curl
+ca-certificates
 network-manager
 network-manager-gnome
 pulseaudio

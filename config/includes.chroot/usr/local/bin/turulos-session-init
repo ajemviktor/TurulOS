@@ -3,8 +3,11 @@
 
 /usr/local/bin/turulos-auto-display || true
 
-MARKER="${HOME}/.config/.turulos-v8-init"
+MARKER="${HOME}/.config/.turulos-v9-init"
 if [ ! -f "${MARKER}" ]; then
+  mkdir -p "${HOME}/.config/xfce4/panel"
+  cp -f /etc/skel/.config/xfce4/panel/genmon-7.rc "${HOME}/.config/xfce4/panel/" 2>/dev/null || true
+  cp -f /etc/skel/.config/xfce4/panel/genmon-17.rc "${HOME}/.config/xfce4/panel/" 2>/dev/null || true
   xfconf-query -c xfwm4 -p /general/use_compositing -n -t bool -s true 2>/dev/null || true
   xfconf-query -c xfwm4 -p /general/show_frame_shadow -n -t bool -s true 2>/dev/null || true
   xfconf-query -c xfwm4 -p /general/show_popup_shadow -n -t bool -s true 2>/dev/null || true
@@ -56,3 +59,5 @@ else
   pkill -f "/usr/local/bin/turulos-dockbar" 2>/dev/null || true
   /usr/local/bin/turulos-dockbar >/dev/null 2>&1 &
 fi
+
+/usr/local/bin/turulos-update --check >/dev/null 2>&1 &

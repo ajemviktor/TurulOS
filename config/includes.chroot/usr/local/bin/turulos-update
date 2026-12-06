@@ -1,0 +1,139 @@
+#!/bin/bash
+set -u
+
+REPO="ajemviktor/TurulOS"
+BRANCH="main"
+SHA_FILE="/etc/turulos/commit-sha"
+API_URL="https://api.github.com/repos/${REPO}/commits/${BRANCH}"
+TAR_URL="https://codeload.github.com/${REPO}/tar.gz/refs/heads/${BRANCH}"
+WORK_DIR="/tmp/turulos-update"
+TAR_PATH="/tmp/turulos-update.tar.gz"
+
+fetch_remote_sha() {
+  local tries="${1:-1}"
+  local i sha
+  for ((i=1; i<=tries; i++)); do
+    sha="$(curl -fsSL --max-time 4 -H "Accept: application/vnd.github.sha" "${API_URL}" 2>/dev/null | tr -d ' \t\r\n' || true)"
+    if [[ "${sha}" =~ ^[0-9a-f]{40}$ ]]; then
+      printf '%s\n' "${sha}"
+      return 0
+    fi
+    [ "${i}" -lt "${tries}" ] && sleep 1
+  done
+  return 1
+}
+
+read_local_sha() {
+  [ -f "${SHA_FILE}" ] && tr -d ' \t\r\n' < "${SHA_FILE}" 2>/dev/null || true
+}
+
+plymouth_msg() {
+  command -v plymouth >/dev/null 2>&1 && plymouth display-message --text="$1" 2>/dev/null || true
+}
+
+apply_update() {
+  local remote_sha="$1"
+  plymouth_msg "TurulOS frissítés letöltése..."
+  rm -rf "${WORK_DIR}" "${TAR_PATH}"
+  mkdir -p "${WORK_DIR}"
+
+  if ! curl -fsSL --max-time 35 -o "${TAR_PATH}" "${TAR_URL}"; then
+    rm -rf "${WORK_DIR}" "${TAR_PATH}"
+    return 1
+  fi
+
+  plymouth_msg "TurulOS frissítés telepítése..."
+  if ! tar -xzf "${TAR_PATH}" -C "${WORK_DIR}" --strip-components=1 2>/dev/null; then
+    rm -rf "${WORK_DIR}" "${TAR_PATH}"
+    return 1
+  fi
+
+  local src_root="${WORK_DIR}/config/includes.chroot"
+  if [ -d "${src_root}" ]; then
+    shopt -s dotglob nullglob
+    cp -af "${src_root}"/* /
+    shopt -u dotglob nullglob
+  fi
+
+  chmod +x /usr/local/bin/* 2>/dev/null || true
+  rm -f /usr/share/wayland-sessions/xfce-wayland.desktop 2>/dev/null || true
+
+  # Létező felhasználói konfigurációk frissítése
+  for uhome in /home/*; do
+    [ -d "${uhome}" ] || continue
+    uname="$(basename "${uhome}")"
+    mkdir -p "${uhome}/.config/xfce4/panel" "${uhome}/.config/xfce4/xfconf/xfce-perchannel-xml" "${uhome}/.config/gtk-3.0"
+    cp -af /etc/skel/.config/xfce4/panel/*.rc "${uhome}/.config/xfce4/panel/" 2>/dev/null || true
+    cp -af /etc/skel/.config/gtk-3.0/gtk.css "${uhome}/.config/gtk-3.0/" 2>/dev/null || true
+    cp -af /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml \
+           "${uhome}/.config/xfce4/xfconf/xfce-perchannel-xml/" 2>/dev/null || true
+    cp -af /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml \
+           "${uhome}/.config/xfce4/xfconf/xfce-perchannel-xml/" 2>/dev/null || true
+    if [ ! -f "${uhome}/.config/turulos-layout" ] || [ "$(cat "${uhome}/.config/turulos-layout" 2>/dev/null)" = "klasszikus" ]; then
+      cp -af /usr/share/turulos/layouts/klasszikus/xfce4-panel.xml \
+             "${uhome}/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml" 2>/dev/null || true
+    fi
+    chown -R "${uname}:${uname}" "${uhome}/.config" 2>/dev/null || true
+  done
+
+  # Újonnan hozzáadott csomagok telepítése (ha vannak)
+  local pkg_list="${WORK_DIR}/config/package-lists/turulos.list.chroot"
+  if [ -f "${pkg_list}" ] && command -v apt-get >/dev/null 2>&1; then
+    local missing=()
+    while IFS= read -r line; do
+      line="${line%%#*}"
+      line="$(printf '%s' "${line}" | tr -d ' \t\r\n')"
+      [ -n "${line}" ] || continue
+      if ! dpkg-query -W -f='${Status}' "${line}" 2>/dev/null | grep -q "install ok installed"; then
+        missing+=("${line}")
+      fi
+    done < "${pkg_list}"
+    if [ "${#missing[@]}" -gt 0 ]; then
+      plymouth_msg "Új csomagok telepítése (${#missing[@]})..."
+      apt-get update -qq >/dev/null 2>&1 || true
+      DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${missing[@]}" >/dev/null 2>&1 || true
+    fi
+  fi
+
+  mkdir -p "$(dirname "${SHA_FILE}")"
+  printf '%s\n' "${remote_sha}" > "${SHA_FILE}"
+  systemctl daemon-reload 2>/dev/null || true
+  rm -rf "${WORK_DIR}" "${TAR_PATH}"
+  plymouth_msg "TurulOS frissítés kész!"
+  return 0
+}
+
+case "${1:-}" in
+  --boot)
+    [ "$(id -u)" -eq 0 ] || exit 0
+    local_sha="$(read_local_sha)"
+    remote_sha="$(fetch_remote_sha 6)" || exit 0
+    if [ -z "${local_sha}" ] || [ "${remote_sha}" != "${local_sha}" ]; then
+      apply_update "${remote_sha}" || true
+    fi
+    ;;
+  --check)
+    sleep 15
+    local_sha="$(read_local_sha)"
+    remote_sha="$(fetch_remote_sha 2)" || exit 0
+    if [ -n "${remote_sha}" ] && [ "${remote_sha}" != "${local_sha}" ]; then
+      command -v notify-send >/dev/null 2>&1 && notify-send -i system-software-update \
+        "TurulOS frissítés elérhető" \
+        "Indítsd újra a gépet az automatikus telepítéshez." 2>/dev/null || true
+    fi
+    ;;
+  *)
+    if [ "$(id -u)" -ne 0 ]; then
+      exec sudo /usr/local/bin/turulos-update "$@"
+    fi
+    remote_sha="$(fetch_remote_sha 3)" || { echo "Nem érhető el a frissítési szerver."; exit 1; }
+    local_sha="$(read_local_sha)"
+    if [ "${remote_sha}" = "${local_sha}" ]; then
+      echo "A TurulOS naprakész (${remote_sha:0:7})."
+      exit 0
+    fi
+    echo "Új TurulOS verzió telepítése (${remote_sha:0:7})..."
+    apply_update "${remote_sha}"
+    echo "Frissítés telepítve. Ajánlott az újraindítás."
+    ;;
+esac

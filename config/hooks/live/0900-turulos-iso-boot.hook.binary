@@ -22,18 +22,20 @@ if [ -d "chroot/usr/share/grub/themes/turulos" ]; then
   cp -f chroot/usr/share/grub/themes/turulos/*.png "${THEME_DIR}/" 2>/dev/null || true
 fi
 
-# GRUB menü feliratok és téma aktiválása
+# GRUB menü feliratok, 2 mp timeout és téma aktiválása
 if [ -f binary/boot/grub/grub.cfg ]; then
   sed -i 's/Debian GNU\/Linux/TurulOS/g' binary/boot/grub/grub.cfg
   sed -i 's/Debian/TurulOS/g' binary/boot/grub/grub.cfg
+  sed -i 's/^set timeout=.*/set timeout=2/' binary/boot/grub/grub.cfg
   if ! grep -q "themes/turulos/theme.txt" binary/boot/grub/grub.cfg; then
-    sed -i '1i insmod png\ninsmod gfxterm\nset theme=/boot/grub/themes/turulos/theme.txt' binary/boot/grub/grub.cfg
+    sed -i '1i set timeout=2\ninsmod png\ninsmod gfxterm\nset theme=/boot/grub/themes/turulos/theme.txt' binary/boot/grub/grub.cfg
   fi
 fi
 
-# ISOLINUX menü feliratok testreszabása
+# ISOLINUX menü feliratok és gyors automatikus 2 mp boot-timeout
 for cfg in binary/isolinux/*.cfg; do
   [ -f "$cfg" ] || continue
   sed -i 's/Debian GNU\/Linux/TurulOS/g' "$cfg"
   sed -i 's/Debian/TurulOS/g' "$cfg"
+  sed -i 's/^timeout[[:space:]].*/timeout 20/' "$cfg"
 done

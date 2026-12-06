@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 import datetime
+import math
 import subprocess
 
+import cairo
 import gi
 
 gi.require_version("Gtk", "3.0")
@@ -62,14 +64,16 @@ class CalendarPopup(Gtk.Window):
         self.set_skip_taskbar_hint(True)
         self.set_skip_pager_hint(True)
         self.set_resizable(False)
-        self.set_default_size(320, 360)
+        self.set_default_size(324, 380)
+        self.set_size_request(324, 380)
         self.set_border_width(18)
 
         screen = self.get_screen()
         visual = screen.get_rgba_visual()
-        if visual is not None and screen.is_composited():
+        if visual is not None:
             self.set_visual(visual)
         self.set_app_paintable(True)
+        self.connect("draw", self.on_draw_bg)
 
         provider = Gtk.CssProvider()
         provider.load_from_data(CAL_CSS)
@@ -110,6 +114,27 @@ class CalendarPopup(Gtk.Window):
         self.connect("key-press-event", self.on_key)
         self.connect("focus-out-event", lambda *_: Gtk.main_quit())
         self.position_corner()
+
+    def on_draw_bg(self, widget, cr):
+        a = widget.get_allocation()
+        cr.set_operator(cairo.OPERATOR_SOURCE)
+        cr.set_source_rgba(0, 0, 0, 0)
+        cr.paint()
+        cr.set_operator(cairo.OPERATOR_OVER)
+        r = 20.0
+        w, h = float(a.width), float(a.height)
+        cr.new_sub_path()
+        cr.arc(w - r - 1, r + 1, r, -math.pi / 2.0, 0.0)
+        cr.arc(w - r - 1, h - r - 1, r, 0.0, math.pi / 2.0)
+        cr.arc(r + 1, h - r - 1, r, math.pi / 2.0, math.pi)
+        cr.arc(r + 1, r + 1, r, math.pi, 3.0 * math.pi / 2.0)
+        cr.close_path()
+        cr.set_source_rgba(0.05, 0.07, 0.12, 0.95)
+        cr.fill_preserve()
+        cr.set_line_width(1.2)
+        cr.set_source_rgba(1.0, 1.0, 1.0, 0.16)
+        cr.stroke()
+        return False
 
     def position_corner(self):
         import os

@@ -580,6 +580,7 @@ class StartMenuPopup(Gtk.Window):
         if self.get_visible():
             self.hide()
             return
+        self.dock.preview.hide()
         self.dock.catalog.refresh()
         self.entry.set_text("")
         self.search_query = ""

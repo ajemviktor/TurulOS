@@ -242,7 +242,10 @@ class TurulGreeter(Gtk.Window):
 
     def _default_session_idx(self):
         for i, (key, _) in enumerate(self.sessions):
-            if "xfce" in key.lower():
+            if key.lower() == "xfce":
+                return i
+        for i, (key, name) in enumerate(self.sessions):
+            if "wayland" not in key.lower() and "wayland" not in name.lower():
                 return i
         return 0
 
@@ -543,8 +546,13 @@ class TurulGreeter(Gtk.Window):
                 try:
                     greeter.start_session_sync("xfce")
                     return
-                except Exception:
-                    pass
+                except Exception as exc:
+                    self.pw_entry.set_text("")
+                    self.pending_password = None
+                    self._set_status(f"Munkamenet indítási hiba ({key}): {exc}", "error")
+                    self._start_auth()
+                    self._focus_entry()
+                    return
         self.pw_entry.set_text("")
         self.pending_password = None
         self._set_status("Hibás jelszó, próbáld újra", "error")

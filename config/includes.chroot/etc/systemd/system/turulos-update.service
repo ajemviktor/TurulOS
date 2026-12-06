@@ -1,0 +1,13 @@
+[Unit]
+Description=TurulOS Automatikus Frissites Inditaskor
+After=network.target NetworkManager.service
+Before=lightdm.service display-manager.service
+Wants=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/turulos-update --boot
+TimeoutStartSec=55
+
+[Install]
+WantedBy=multi-user.target

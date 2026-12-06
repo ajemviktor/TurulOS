@@ -1,0 +1,5 @@
+Command=/usr/local/bin/turulos-clock-label
+UseLabel=0
+Text=(clock)
+UpdatePeriod=5000
+Font=Inter Semi-Bold 9
