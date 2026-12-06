@@ -260,12 +260,17 @@ class PreviewPopup(Gtk.Window):
         self.pointer_inside = True
         self.dock.cancel_hide_preview()
 
-    def on_leave(self, *_):
+    def on_leave(self, _w, ev):
         self.pointer_inside = False
         self.hover_idx = -1
         self.hover_close_idx = -1
         self.da.queue_draw()
-        self.dock.schedule_hide_preview()
+        _pw, ph = self.get_size()
+        if ev.y < ph - 4:
+            self.hide()
+            self.dock.preview_anchor_idx = -1
+        else:
+            self.dock.schedule_hide_preview(50)
 
     def _hit_test(self, px, py):
         for i, _ in enumerate(self.cards):
@@ -616,7 +621,7 @@ class TurulDockBar(Gtk.Window):
         if visual:
             self.set_visual(visual)
 
-        self.cfg = {"icon_size": 36, "bar_height": 56, "radius": 20}
+        self.cfg = {"icon_size": 28, "bar_height": 46, "radius": 0}
         self._load_config()
         self.pins = self._load_pins()
         self.catalog = DesktopCatalog()
@@ -630,12 +635,13 @@ class TurulDockBar(Gtk.Window):
         self.preview_timer = None
         self.hide_timer = None
         self.preview_anchor_idx = -1
+        self.total_w = 1280
 
         self.pop_headroom = 18
-        self.bottom_margin = 8
-        self.pad_x = 14
+        self.bottom_margin = 0
+        self.pad_x = 10
         self.item_gap = 6
-        self.search_width = 96
+        self.search_width = 92
 
         self.preview = PreviewPopup(self)
         self.start_menu = StartMenuPopup(self)
@@ -667,6 +673,7 @@ class TurulDockBar(Gtk.Window):
 
         self.connect("realize", lambda *_: self.relayout())
         self.rebuild_items()
+        GLib.timeout_add(450, self._delayed_relayout)
         GLib.timeout_add(3000, self._periodic_thumb_refresh)
 
     def _apply_css(self):
@@ -728,9 +735,9 @@ class TurulDockBar(Gtk.Window):
             try:
                 with open(CONF_PATH, "r", encoding="utf-8") as f:
                     data = json.load(f)
-                self.cfg["icon_size"] = max(24, min(48, int(data.get("icon_size", 36))))
-                self.cfg["bar_height"] = max(44, min(68, int(data.get("bar_height", 56))))
-                self.cfg["radius"] = max(10, min(28, int(data.get("radius", 20))))
+                self.cfg["icon_size"] = max(20, min(44, int(data.get("icon_size", 28))))
+                self.cfg["bar_height"] = max(36, min(64, int(data.get("bar_height", 46))))
+                self.cfg["radius"] = 0
             except Exception:
                 pass
 
@@ -916,25 +923,65 @@ class TurulDockBar(Gtk.Window):
         self.scales = self.scales[:len(self.items)]
         self.relayout()
 
+    def _delayed_relayout(self):
+        self.relayout()
+        return False
+
+    def _right_panel_x(self, mon):
+        fallback = mon.x + mon.width
+        for w in self.screen_wnck.get_windows():
+            if w.get_window_type() != Wnck.WindowType.DOCK:
+                continue
+            cg = (w.get_class_group_name() or "").lower()
+            wn = (w.get_name() or "").lower()
+            if "xfce4-panel" not in cg and "xfce4-panel" not in wn:
+                continue
+            gx, gy, gw, _gh = w.get_geometry()
+            if gy >= mon.y + mon.height // 2 and gx > mon.x + mon.width // 2 and gw < mon.width - 100:
+                if not getattr(w, "_turul_geom_hooked", False):
+                    w._turul_geom_hooked = True
+                    w.connect("geometry-changed", lambda *_: GLib.idle_add(self.relayout))
+                return gx
+        return fallback
+
+    def _update_input_shape(self):
+        gdk_win = self.get_window()
+        if not gdk_win:
+            return
+        try:
+            reg = cairo.Region(cairo.RectangleInt(0, self.pop_headroom, int(self.total_w), int(self.cfg["bar_height"])))
+            if 0 <= self.hover_idx < len(self.items):
+                it = self.items[self.hover_idx]
+                if it["kind"] in ("app", "start"):
+                    hx = max(0, int(it["x"] - 8))
+                    hw = int(it["w"] + 16)
+                    reg.union(cairo.RectangleInt(hx, 0, hw, self.pop_headroom))
+            gdk_win.input_shape_combine_region(reg, 0, 0)
+        except Exception:
+            pass
+
     def _compute_layout(self):
         x = self.pad_x
         for item in self.items:
             item["x"] = x
             x += item["w"] + self.item_gap
-        total_w = max(240, x - self.item_gap + self.pad_x)
+        mon = self.monitor_geometry()
+        panel_x = self._right_panel_x(mon)
+        total_w = max(320, panel_x - mon.x)
         total_h = self.pop_headroom + self.cfg["bar_height"] + self.bottom_margin
-        return total_w, total_h
+        return mon, total_w, total_h
 
     def relayout(self):
-        total_w, total_h = self._compute_layout()
-        mon = self.monitor_geometry()
-        wx = mon.x + (mon.width - total_w) // 2
+        mon, total_w, total_h = self._compute_layout()
+        self.total_w = total_w
+        wx = mon.x
         wy = mon.y + mon.height - total_h
         self.set_size_request(total_w, total_h)
         self.resize(total_w, total_h)
         self.move(wx, wy)
         if self.get_realized() and self.get_window():
-            set_x11_strut(self.get_window(), self.cfg["bar_height"] + self.bottom_margin + 2, wx, wx + total_w - 1)
+            set_x11_strut(self.get_window(), self.cfg["bar_height"], wx, wx + total_w - 1)
+            self._update_input_shape()
         self.da.queue_draw()
 
     def _hit_item(self, px, py):
@@ -980,15 +1027,21 @@ class TurulDockBar(Gtk.Window):
         if idx != self.hover_idx:
             self.hover_idx = idx
             self._start_anim()
+            self._update_input_shape()
             self.cancel_hide_preview()
             if self.preview_timer:
                 GLib.source_remove(self.preview_timer)
                 self.preview_timer = None
             if idx >= 0 and self.items[idx]["wins"]:
-                self.preview_anchor_idx = idx
-                self.preview_timer = GLib.timeout_add(160, self._open_preview_idx, idx)
+                if self.preview.get_visible() and self.preview_anchor_idx != idx:
+                    self.preview_anchor_idx = idx
+                    self._open_preview_idx(idx)
+                elif not self.preview.get_visible():
+                    self.preview_anchor_idx = idx
+                    self.preview_timer = GLib.timeout_add(65, self._open_preview_idx, idx)
             else:
-                self.schedule_hide_preview()
+                self.preview.hide()
+                self.preview_anchor_idx = -1
 
     def _open_preview_idx(self, idx):
         self.preview_timer = None
@@ -1008,20 +1061,45 @@ class TurulDockBar(Gtk.Window):
             GLib.source_remove(self.hide_timer)
             self.hide_timer = None
 
-    def schedule_hide_preview(self):
+    def schedule_hide_preview(self, delay_ms=55):
         self.cancel_hide_preview()
-        self.hide_timer = GLib.timeout_add(220, self._do_hide_preview)
+        self.hide_timer = GLib.timeout_add(delay_ms, self._do_hide_preview)
+
+    def _pointer_in_preview(self):
+        if not self.preview.get_visible():
+            return False
+        try:
+            seat = Gdk.Display.get_default().get_default_seat()
+            ptr = seat.get_pointer()
+            _, px, py = ptr.get_position()
+            rx, ry = self.preview.get_position()
+            rw, rh = self.preview.get_size()
+            return rx <= px <= rx + rw and ry <= py <= ry + rh
+        except Exception:
+            return self.preview.pointer_inside
 
     def _do_hide_preview(self):
         self.hide_timer = None
-        if not self.preview.pointer_inside and self.hover_idx < 0:
+        if not self._pointer_in_preview() and (
+            self.hover_idx < 0 or not self.items[self.hover_idx]["wins"]
+        ):
             self.preview.hide()
+            self.preview_anchor_idx = -1
         return False
 
-    def on_leave(self, *_):
+    def on_leave(self, _w, ev):
         self.hover_idx = -1
         self._start_anim()
-        self.schedule_hide_preview()
+        self._update_input_shape()
+        if self.preview_timer:
+            GLib.source_remove(self.preview_timer)
+            self.preview_timer = None
+        if self.preview.get_visible():
+            if ev.y <= self.pop_headroom + 4 and 0 <= ev.x <= self.total_w:
+                self.schedule_hide_preview(55)
+            else:
+                self.preview.hide()
+                self.preview_anchor_idx = -1
 
     def on_scroll(self, _w, ev):
         idx = self._hit_item(ev.x, ev.y)
@@ -1126,22 +1204,18 @@ class TurulDockBar(Gtk.Window):
         bar_y = self.pop_headroom
         bar_h = self.cfg["bar_height"]
         bar_w = a.width
-        radius = self.cfg["radius"]
 
-        # Drop shadow glow behind pill
-        rounded_rect_path(cr, 2, bar_y + 2, bar_w - 4, bar_h - 2, radius)
-        cr.set_source_rgba(0.0, 0.0, 0.0, 0.42)
-        cr.fill()
-
-        # Floating frosted dark glass pill (TurulOS Obsidian Glass)
-        rounded_rect_path(cr, 1, bar_y + 1, bar_w - 2, bar_h - 2, radius)
+        # Teljes szélességű obszidián tálca háttér + felső élfény (illeszkedik a jobb oldali xfce4-panelhez)
         pat = cairo.LinearGradient(0, bar_y, 0, bar_y + bar_h)
-        pat.add_color_stop_rgba(0, 0.085, 0.11, 0.18, 0.90)
-        pat.add_color_stop_rgba(1, 0.045, 0.06, 0.10, 0.94)
+        pat.add_color_stop_rgba(0, 0.055, 0.075, 0.130, 0.90)
+        pat.add_color_stop_rgba(1, 0.035, 0.050, 0.090, 0.94)
         cr.set_source(pat)
-        cr.fill_preserve()
-        cr.set_line_width(1.1)
-        cr.set_source_rgba(1.0, 1.0, 1.0, 0.16)
+        cr.rectangle(0, bar_y, bar_w, bar_h)
+        cr.fill()
+        cr.set_source_rgba(1.0, 1.0, 1.0, 0.13)
+        cr.set_line_width(1.0)
+        cr.move_to(0, bar_y + 0.5)
+        cr.line_to(bar_w, bar_y + 0.5)
         cr.stroke()
 
         icon_base = self.cfg["icon_size"]

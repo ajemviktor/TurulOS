@@ -3,7 +3,7 @@
 
 /usr/local/bin/turulos-auto-display || true
 
-MARKER="${HOME}/.config/.turulos-v9-init"
+MARKER="${HOME}/.config/.turulos-v10-init"
 if [ ! -f "${MARKER}" ]; then
   mkdir -p "${HOME}/.config/xfce4/panel"
   cp -f /etc/skel/.config/xfce4/panel/genmon-7.rc "${HOME}/.config/xfce4/panel/" 2>/dev/null || true
@@ -19,7 +19,7 @@ if [ ! -f "${MARKER}" ]; then
   xfconf-query -c xfwm4 -p /general/button_layout -n -t string -s "|HMC" 2>/dev/null || true
   xfconf-query -c xfwm4 -p /general/title_font -n -t string -s "Inter Semi-Bold 9" 2>/dev/null || true
   xfconf-query -c xsettings -p /Net/ThemeName -n -t string -s "TurulOS-Klasszikus" 2>/dev/null || true
-  xfconf-query -c xsettings -p /Net/IconThemeName -n -t string -s "TurulOS-Icons-dark" 2>/dev/null || true
+  xfconf-query -c xsettings -p /Net/IconThemeName -n -t string -s "Papirus-Dark" 2>/dev/null || true
   xfconf-query -c xsettings -p /Gtk/CursorThemeName -n -t string -s "Turul-Win-Dark" 2>/dev/null || true
   xfconf-query -c xsettings -p /Gtk/CursorThemeSize -n -t int -s 32 2>/dev/null || true
   xfconf-query -c xsettings -p /Gtk/FontName -n -t string -s "Inter 9" 2>/dev/null || true

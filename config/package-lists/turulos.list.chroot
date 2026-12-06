@@ -52,7 +52,7 @@ gvfs-backends
 tumbler
 ffmpegthumbnailer
 
-# Megjelenés és témák (egyedi Turul-Win-Dark kurzor és TurulOS-Icons-dark ikonok)
+# Megjelenés és témák (egyedi Turul-Win-Dark kurzor és Papirus-Dark ikonok)
 orchis-gtk-theme
 papirus-icon-theme
 fonts-inter

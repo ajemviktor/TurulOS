@@ -246,9 +246,10 @@ def apply_layout(layout_id: str) -> None:
     r = get_corner_radius()
     btn_r = max(4, min(r, 12))
     panel_css = (
-        "window.xfce4-panel, .xfce4-panel {\n  border-radius: 0px;\n  border-left: none;\n  border-right: none;\n  border-top: none;\n}\n"
+        "window.xfce4-panel, .xfce4-panel {\n  border-radius: 0px;\n  border: none;\n  border-bottom: 1px solid rgba(255, 255, 255, 0.12);\n}\n"
         if cfg["use_plank"]
-        else f"window.xfce4-panel, .xfce4-panel {{\n  border-radius: {max(12, min(r + 4, 24))}px;\n  border: 1px solid rgba(255, 255, 255, 0.16);\n}}\n"
+        else "window.xfce4-panel, .xfce4-panel {\n  border-radius: 0px;\n  border: none;\n  border-top: 1px solid rgba(255, 255, 255, 0.13);\n}\n"
+        ".xfce4-panel button, .xfce4-panel widget button {\n  background: transparent;\n  background-image: none;\n  border: none;\n  box-shadow: none;\n  border-radius: 6px;\n}\n"
     )
     os.makedirs(os.path.dirname(GTK_CUSTOM_CSS), exist_ok=True)
     with open(GTK_CUSTOM_CSS, "w", encoding="utf-8") as f:
@@ -273,7 +274,8 @@ def apply_sizes(
     font_size: int,
     desktop_icon_size: int,
 ) -> None:
-    panel_size = topbar_size if layout_id == "dokk" else max(38, min(56, dock_or_taskbar_size))
+    bar_h = max(38, min(60, dock_or_taskbar_size + 4))
+    panel_size = topbar_size if layout_id == "dokk" else bar_h
     subprocess.run(
         ["xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-1/size", "-n", "-t", "int", "-s", str(panel_size)],
         check=False,
@@ -297,9 +299,9 @@ def apply_sizes(
         with open(dock_cfg, "w", encoding="utf-8") as f:
             json.dump(
                 {
-                    "icon_size": max(24, min(48, dock_or_taskbar_size - 6)),
-                    "bar_height": max(46, min(68, dock_or_taskbar_size + 10)),
-                    "radius": max(12, min(28, corner_radius + 4)),
+                    "icon_size": max(20, min(42, bar_h - 18)),
+                    "bar_height": bar_h,
+                    "radius": 0,
                 },
                 f,
             )
@@ -344,9 +346,10 @@ def apply_sizes(
     os.makedirs(os.path.dirname(GTK_CUSTOM_CSS), exist_ok=True)
     btn_r = max(4, min(corner_radius, 12))
     panel_css = (
-        "window.xfce4-panel, .xfce4-panel {\n  border-radius: 0px;\n  border-left: none;\n  border-right: none;\n  border-top: none;\n}\n"
+        "window.xfce4-panel, .xfce4-panel {\n  border-radius: 0px;\n  border: none;\n  border-bottom: 1px solid rgba(255, 255, 255, 0.12);\n}\n"
         if layout_id == "dokk"
-        else f"window.xfce4-panel, .xfce4-panel {{\n  border-radius: {max(12, min(corner_radius + 4, 24))}px;\n  border: 1px solid rgba(255, 255, 255, 0.16);\n}}\n"
+        else "window.xfce4-panel, .xfce4-panel {\n  border-radius: 0px;\n  border: none;\n  border-top: 1px solid rgba(255, 255, 255, 0.13);\n}\n"
+        ".xfce4-panel button, .xfce4-panel widget button {\n  background: transparent;\n  background-image: none;\n  border: none;\n  box-shadow: none;\n  border-radius: 6px;\n}\n"
     )
     css_data = (
         f"#whiskermenu-window,\nmenu,\n.menu,\n.context-menu,\npopover,\npopover.background,\ntooltip,\ntooltip.background {{\n  border-radius: {corner_radius}px;\n}}\n\n"

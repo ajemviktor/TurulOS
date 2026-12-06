@@ -2,38 +2,45 @@
 @define-color turul_accent #38bdf8;
 @define-color turul_glass rgba(10, 14, 24, 0.88);
 
-/* Lebegő lekerekített tálca-kapszula és felső menüsáv */
+/* Teljes szélességű, letisztult üveghatású tálca és felső menüsáv */
 window.xfce4-panel,
 .xfce4-panel {
   background-color: @turul_glass;
+  background-image: linear-gradient(to bottom, rgba(14, 19, 33, 0.90), rgba(9, 13, 23, 0.94));
   color: #f1f5f9;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 18px;
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 0px;
 }
 
-.xfce4-panel button {
-  border-radius: 10px;
-  margin: 3px 3px;
-  padding: 2px 8px;
+.xfce4-panel button,
+.xfce4-panel widget button {
+  background: transparent;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+  border-radius: 6px;
+  margin: 4px 2px;
+  padding: 2px 5px;
   transition: background-color 150ms ease;
 }
 
 .xfce4-panel button:hover {
-  background-color: rgba(255, 255, 255, 0.14);
+  background-color: rgba(255, 255, 255, 0.12);
 }
 
 .xfce4-panel button:checked {
-  background-color: rgba(56, 189, 248, 0.24);
+  background-color: rgba(56, 189, 248, 0.22);
   color: #ffffff;
 }
 
 /* Tálca jobb széli Asztal megjelenítése gomb */
 #showdesktop-button {
-  min-width: 12px;
+  min-width: 10px;
   padding: 0 5px;
-  margin: 5px 6px 5px 2px;
+  margin: 6px 4px 6px 2px;
   border-left: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 10px;
+  border-radius: 4px;
 }
 
 /* Whisker Start menü (Rács nézet) */

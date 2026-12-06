@@ -216,7 +216,7 @@ cp -f /etc/skel/.config/xfce4/panel/*.rc /etc/xdg/xfce4/panel/ 2>/dev/null || tr
 rm -f /usr/share/wayland-sessions/xfce-wayland.desktop 2>/dev/null || true
 
 # LightDM, Auto-Update és ikon-gyorsítótár frissítése
-for idir in /usr/share/icons/TurulOS-Icons /usr/share/icons/TurulOS-Icons-dark /usr/share/icons/Turul-Win-Dark; do
+for idir in /usr/share/icons/Papirus-Dark /usr/share/icons/Turul-Win-Dark /usr/share/icons/hicolor; do
   [ -d "${idir}" ] && gtk-update-icon-cache -f "${idir}" >/dev/null 2>&1 || true
 done
 ln -sf /usr/lib/systemd/system/lightdm.service /etc/systemd/system/display-manager.service 2>/dev/null || true

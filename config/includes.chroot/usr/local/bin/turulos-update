@@ -64,7 +64,7 @@ apply_update() {
     uname="$(basename "${uhome}")"
     mkdir -p "${uhome}/.config/xfce4/panel" "${uhome}/.config/xfce4/xfconf/xfce-perchannel-xml" "${uhome}/.config/gtk-3.0"
     cp -af /etc/skel/.config/xfce4/panel/*.rc "${uhome}/.config/xfce4/panel/" 2>/dev/null || true
-    cp -af /etc/skel/.config/gtk-3.0/gtk.css "${uhome}/.config/gtk-3.0/" 2>/dev/null || true
+    cp -af /etc/skel/.config/gtk-3.0/* "${uhome}/.config/gtk-3.0/" 2>/dev/null || true
     cp -af /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml \
            "${uhome}/.config/xfce4/xfconf/xfce-perchannel-xml/" 2>/dev/null || true
     cp -af /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml \
