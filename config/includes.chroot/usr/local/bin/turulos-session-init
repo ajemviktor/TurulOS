@@ -62,7 +62,6 @@ if [ "${LAYOUT}" = "dokk" ]; then
   pkill -x plank 2>/dev/null || true
   /usr/local/bin/turulos-plank-start >/dev/null 2>&1 &
 else
-  xfce4-panel --quit >/dev/null 2>&1 || true
   pkill -x xfce4-panel 2>/dev/null || true
   pkill -x plank 2>/dev/null || true
   pkill -f "/usr/local/bin/turulos-dockbar" 2>/dev/null || true

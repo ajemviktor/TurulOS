@@ -201,7 +201,8 @@ def apply_layout(layout_id: str) -> None:
     dst_xml = os.path.join(XFCONF_DIR, "xfce4-panel.xml")
     os.makedirs(XFCONF_DIR, exist_ok=True)
 
-    subprocess.run(["xfce4-panel", "--quit"], check=False)
+    subprocess.run(["pkill", "-x", "plank"], check=False)
+    subprocess.run(["pkill", "-x", "xfce4-panel"], check=False)
     subprocess.run(["pkill", "-x", "xfconfd"], check=False)
     time.sleep(0.3)
 
