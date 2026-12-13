@@ -656,11 +656,11 @@ class ControlPanel(Gtk.Window):
 
     def toggle_night_light(self):
         os.makedirs(STATE_DIR, exist_ok=True)
-        has_sct = subprocess.run(["which", "sct"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+        has_sct = subprocess.run(["which", "xsct"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
         if os.path.exists(NIGHT_STATE):
             os.remove(NIGHT_STATE)
             if has_sct:
-                subprocess.run(["sct", "6500"], check=False)
+                subprocess.run(["xsct", "6500"], check=False)
             else:
                 out = run_out(["bash", "-c", "xrandr --query | awk '/ connected/{print $1; exit}'"])
                 if out:
@@ -668,7 +668,7 @@ class ControlPanel(Gtk.Window):
         else:
             open(NIGHT_STATE, "w").write("1")
             if has_sct:
-                subprocess.run(["sct", "4200"], check=False)
+                subprocess.run(["xsct", "4200"], check=False)
             else:
                 out = run_out(["bash", "-c", "xrandr --query | awk '/ connected/{print $1; exit}'"])
                 if out:

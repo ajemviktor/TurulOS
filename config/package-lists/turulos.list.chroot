@@ -85,7 +85,7 @@ gparted
 fastfetch
 ufw
 unattended-upgrades
-sct
+xsct
 lm-sensors
 ristretto
 zathura

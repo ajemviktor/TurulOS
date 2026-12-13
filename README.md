@@ -6,7 +6,7 @@ Debian 13 (Trixie) alapú, pehelysúlyú (`amd64`) Live és telepíthető Linux 
 - **Asztali környezet:** XFCE4 + egyedi `TurulOS` greeter, `Orchis` / `TurulOS-Klasszikus` / `TurulOS-Dark` témák, `Papirus` ikonok, `Turul-Win-Dark` kurzor, `Inter` + `JetBrains Mono` betűtípusok
 - **Elrendezés és megjelenés:**
   - **Turul Klasszikus** (alapértelmezett) és **Turul Dokk** elrendezés-váltó
-  - Egygombos **Sötét / Világos mód** (`turulos-theme`), GTK3/GTK4 összhang, **Éjszakai fény** (`sct`)
+  - Egygombos **Sötét / Világos mód** (`turulos-theme`), GTK3/GTK4 összhang, **Éjszakai fény** (`xsct`)
   - **TurulOS Üdvözlő** (`turulos-welcome`), **Vezérlőközpont** (`Super+A`), **Spotlight** (`Super+Space`), **Vágólap** (`Super+V`), **Emoji** (`Super+.`), **Gyorsbillentyű-puska** (`Super+F1`)
 - **Hang és multimédia:** PipeWire + WirePlumber, `canberra` rendszerhangok és OSD (`turulos-osd`)
 - **Optimalizáció és biztonság:** `zram` (`zstd`, 100% RAM), `zswap.enabled=0`, `earlyoom`, `thermald`, `tlp`, `fstrim.timer`, `journald` / `coredump` limit, `dpkg` `hu`/`en` szűrés, `ufw` tűzfal, `unattended-upgrades`, `timeshift` (`full`), Firefox ESR VA-API + `uBlock Origin`
