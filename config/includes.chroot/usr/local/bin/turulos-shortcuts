@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+import json
+import subprocess
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, Gtk
+
+SHORTCUTS = [
+    ("Super", "Start menü megnyitása"),
+    ("Super + Space / Alt + Space", "TurulOS Spotlight kereső"),
+    ("Super + A", "Vezérlőközpont (gyorsbeállítások)"),
+    ("Super + V", "Vágólap-előzmények"),
+    ("Super + .", "Emoji választó"),
+    ("Super + E", "Fájlkezelő (Thunar)"),
+    ("Super + L", "Képernyő zárolása"),
+    ("Super + D", "Asztal megjelenítése"),
+    ("Super + Nyilak", "Ablak igazítása / csempézés"),
+    ("Super + F1", "Gyorsbillentyű-puska"),
+    ("Ctrl + Alt + T", "Terminál megnyitása"),
+    ("Print / Alt+Print / Shift+Print", "Képernyőkép (teljes / ablak / terület)"),
+    ("Alt + Shift", "Billentyűzetkiosztás váltása (HU / EN)"),
+]
+
+
+def load_css():
+    mode = "dark"
+    try:
+        mode = subprocess.check_output(["/usr/local/bin/turulos-theme", "status"], text=True, stderr=subprocess.DEVNULL).strip()
+    except Exception:
+        pass
+    mode = "light" if mode == "light" else "dark"
+    try:
+        with open("/usr/share/turulos/ui-palette.json", "r", encoding="utf-8") as f:
+            p = json.load(f)[mode]
+    except Exception:
+        p = {
+            "bg": "#0d111d", "surface_soft": "rgba(56,189,248,0.12)",
+            "border": "rgba(56,189,248,0.35)", "fg": "#e2e8f0",
+            "fg_strong": "#f8fafc", "accent": "#38bdf8",
+        }
+    return f"""
+window.tw-sc {{ background-color: {p['bg']}; color: {p['fg']}; font-family: Inter, Sans; }}
+.sc-title {{ font-size: 18px; font-weight: 700; color: {p['fg_strong']}; }}
+.sc-key {{ font-family: 'JetBrains Mono', Monospace; font-size: 12px; color: {p['accent']}; background-color: {p['surface_soft']}; border: 1px solid {p['border']}; border-radius: 8px; padding: 3px 8px; }}
+.sc-desc {{ font-size: 13px; color: {p['fg']}; }}
+""".encode("utf-8")
+
+
+class ShortcutsWin(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="TurulOS Gyorsbillentyűk")
+        self.set_default_size(480, 440)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        self.get_style_context().add_class("tw-sc")
+        prov = Gtk.CssProvider()
+        prov.load_from_data(load_css())
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+        self.connect("key-press-event", lambda _w, ev: Gtk.main_quit() if ev.keyval == Gdk.KEY_Escape else False)
+        self.connect("destroy", Gtk.main_quit)
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        root.set_margin_top(18)
+        root.set_margin_bottom(16)
+        root.set_margin_start(20)
+        root.set_margin_end(20)
+        self.add(root)
+
+        lbl = Gtk.Label(label="TurulOS Gyorsbillentyűk")
+        lbl.set_xalign(0)
+        lbl.get_style_context().add_class("sc-title")
+        root.pack_start(lbl, False, False, 0)
+
+        grid = Gtk.Grid(row_spacing=8, column_spacing=14)
+        for idx, (k, d) in enumerate(SHORTCUTS):
+            kl = Gtk.Label(label=k)
+            kl.set_xalign(0)
+            kl.get_style_context().add_class("sc-key")
+            dl = Gtk.Label(label=d)
+            dl.set_xalign(0)
+            dl.get_style_context().add_class("sc-desc")
+            grid.attach(kl, 0, idx, 1, 1)
+            grid.attach(dl, 1, idx, 1, 1)
+        root.pack_start(grid, True, True, 0)
+
+        btn = Gtk.Button(label="Bezárás")
+        btn.connect("clicked", lambda *_: Gtk.main_quit())
+        root.pack_end(btn, False, False, 0)
+
+
+if __name__ == "__main__":
+    w = ShortcutsWin()
+    w.show_all()
+    Gtk.main()

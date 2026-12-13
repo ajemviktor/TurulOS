@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=TurulOS Üdvözlő
+Comment=Első indítási gyorsbeállítások és rendszerinformáció
+Exec=/usr/local/bin/turulos-welcome
+Icon=turulos-logo
+Terminal=false
+Categories=System;Settings;

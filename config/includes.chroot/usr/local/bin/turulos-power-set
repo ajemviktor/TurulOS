@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+MODE="${1:-schedutil}"
+case "${MODE}" in
+  performance|schedutil|powersave|ondemand)
+    ;;
+  *)
+    echo "Érvénytelen governor: ${MODE}" >&2
+    exit 1
+    ;;
+esac
+
+mkdir -p /etc/turulos
+printf '%s\n' "${MODE}" > /etc/turulos/power-governor
+
+for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do
+  [ -w "${g}" ] && printf '%s\n' "${MODE}" > "${g}" 2>/dev/null || true
+done

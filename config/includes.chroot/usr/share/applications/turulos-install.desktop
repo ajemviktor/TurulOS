@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=TurulOS Telepítése
+Comment=A TurulOS telepítése a számítógépre (Calamares)
+Exec=pkexec calamares
+Icon=turulos-logo
+Terminal=false
+Categories=System;

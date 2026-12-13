@@ -1,0 +1,29 @@
+---
+componentName: turulos
+welcomeStyleCalamares: true
+welcomeExpandingLogo: true
+windowExpanding: normal
+windowSize: 820px,540px
+windowPlacement: center
+
+strings:
+  productName: TurulOS
+  shortProductName: TurulOS
+  version: 1.0 (Trixie)
+  shortVersion: 1.0
+  versionedName: TurulOS 1.0 (Trixie)
+  shortVersionedName: TurulOS 1.0
+  bootloaderEntryName: TurulOS
+  productUrl: https://github.com/ajemviktor/TurulOS
+  supportUrl: https://github.com/ajemviktor/TurulOS/issues
+
+images:
+  productLogo: /usr/share/icons/hicolor/128x128/apps/turulos-logo.png
+  productIcon: /usr/share/icons/hicolor/48x48/apps/turulos-logo.png
+  productWelcome: /usr/share/backgrounds/turulos/turulos-obsidian.png
+
+style:
+  sidebarBackground: "#0d111d"
+  sidebarText: "#e2e8f0"
+  sidebarTextSelect: "#0d111d"
+  sidebarTextHighlight: "#38bdf8"

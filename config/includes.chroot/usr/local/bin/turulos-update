@@ -42,37 +42,52 @@ apply_update() {
     return 1
   fi
 
+  local tar_size
+  tar_size="$(stat -c%s "${TAR_PATH}" 2>/dev/null || echo 0)"
+  if [ "${tar_size}" -lt 4096 ]; then
+    rm -rf "${WORK_DIR}" "${TAR_PATH}"
+    return 1
+  fi
+
   plymouth_msg "TurulOS frissítés telepítése..."
+  if ! tar -tzf "${TAR_PATH}" >/dev/null 2>&1; then
+    rm -rf "${WORK_DIR}" "${TAR_PATH}"
+    return 1
+  fi
   if ! tar -xzf "${TAR_PATH}" -C "${WORK_DIR}" --strip-components=1 2>/dev/null; then
     rm -rf "${WORK_DIR}" "${TAR_PATH}"
     return 1
   fi
 
   local src_root="${WORK_DIR}/config/includes.chroot"
-  if [ -d "${src_root}" ]; then
-    shopt -s dotglob nullglob
-    cp -af "${src_root}"/* /
-    shopt -u dotglob nullglob
+  if [ ! -d "${src_root}/usr/local/bin" ]; then
+    rm -rf "${WORK_DIR}" "${TAR_PATH}"
+    return 1
   fi
+
+  local backup_dir="/var/backups/turulos-prev"
+  rm -rf "${backup_dir}"
+  mkdir -p "${backup_dir}"
+  cp -af /usr/local/bin/turulos-* "${backup_dir}/" 2>/dev/null || true
+
+  shopt -s dotglob nullglob
+  cp -af "${src_root}"/* /
+  shopt -u dotglob nullglob
 
   chmod +x /usr/local/bin/* 2>/dev/null || true
   rm -f /usr/share/wayland-sessions/xfce-wayland.desktop 2>/dev/null || true
 
-  # Létező felhasználói konfigurációk frissítése
   for uhome in /home/*; do
     [ -d "${uhome}" ] || continue
     uname="$(basename "${uhome}")"
-    mkdir -p "${uhome}/.config/xfce4/panel" "${uhome}/.config/xfce4/xfconf/xfce-perchannel-xml" "${uhome}/.config/gtk-3.0"
-    cp -af /etc/skel/.config/xfce4/panel/*.rc "${uhome}/.config/xfce4/panel/" 2>/dev/null || true
-    cp -af /etc/skel/.config/gtk-3.0/* "${uhome}/.config/gtk-3.0/" 2>/dev/null || true
-    cp -af /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml \
+    mkdir -p "${uhome}/.config/xfce4/panel" "${uhome}/.config/xfce4/xfconf/xfce-perchannel-xml" "${uhome}/.config/gtk-3.0" "${uhome}/.config/gtk-4.0"
+    cp -an /etc/skel/.config/xfce4/panel/*.rc "${uhome}/.config/xfce4/panel/" 2>/dev/null || true
+    cp -an /etc/skel/.config/gtk-3.0/* "${uhome}/.config/gtk-3.0/" 2>/dev/null || true
+    cp -an /etc/skel/.config/gtk-4.0/* "${uhome}/.config/gtk-4.0/" 2>/dev/null || true
+    cp -an /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml \
            "${uhome}/.config/xfce4/xfconf/xfce-perchannel-xml/" 2>/dev/null || true
-    cp -af /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml \
+    cp -an /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml \
            "${uhome}/.config/xfce4/xfconf/xfce-perchannel-xml/" 2>/dev/null || true
-    if [ ! -f "${uhome}/.config/turulos-layout" ] || [ "$(cat "${uhome}/.config/turulos-layout" 2>/dev/null)" = "klasszikus" ]; then
-      cp -af /usr/share/turulos/layouts/klasszikus/xfce4-panel.xml \
-             "${uhome}/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml" 2>/dev/null || true
-    fi
     chown -R "${uname}:${uname}" "${uhome}/.config" 2>/dev/null || true
   done
 

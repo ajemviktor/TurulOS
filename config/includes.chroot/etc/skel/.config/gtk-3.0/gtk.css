@@ -1,5 +1,4 @@
-/* TurulOS egyedi Obszidián & Aurora GTK3 dizájn */
-@define-color turul_accent #38bdf8;
+@import url("/usr/share/turulos/theme.css");
 @define-color turul_glass rgba(10, 14, 24, 0.88);
 
 /* Teljes szélességű, letisztult üveghatású tálca és felső menüsáv */
@@ -30,7 +29,8 @@ window.xfce4-panel,
 }
 
 .xfce4-panel button:checked {
-  background-color: rgba(56, 189, 248, 0.22);
+  background-color: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 -2px 0 0 @turul_accent;
   color: #ffffff;
 }
 
@@ -88,10 +88,22 @@ window.xfce4-panel,
 
 /* Értesítések (xfce4-notifyd) */
 #XfceNotifyWindow {
-  background-color: rgba(12, 16, 28, 0.92);
+  background-color: rgba(12, 16, 28, 0.94);
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 14px;
   color: #f8fafc;
+}
+
+#XfceNotifyWindow progressbar trough {
+  background-color: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  min-height: 6px;
+}
+
+#XfceNotifyWindow progressbar progress {
+  background-color: @turul_accent;
+  border-radius: 999px;
+  min-height: 6px;
 }
 
 /* Menük, popoverek és tooltipok */
@@ -143,8 +155,8 @@ scrollbar slider {
 
 /* GTK3 CSD fejlécsáv */
 headerbar {
-  border-top-left-radius: 14px;
-  border-top-right-radius: 14px;
+  border-top-left-radius: 16px;
+  border-top-right-radius: 16px;
 }
 
 window.maximized,

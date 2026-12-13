@@ -37,6 +37,17 @@ def detect():
     backlights = sorted(glob.glob("/sys/class/backlight/*"))
     wifis = sorted(glob.glob("/sys/class/net/wl*"))
     bts = sorted(glob.glob("/sys/class/bluetooth/hci*"))
+    cpuinfo = _read("/proc/cpuinfo").lower()
+    low_cpu = any(k in cpuinfo for k in ("n3350", "n3060", "n3050", "n2840", "atom", "celeron n", "pentium silver n"))
+    mem_kb = 0
+    for line in _read("/proc/meminfo").splitlines():
+        if line.startswith("MemTotal:"):
+            parts = line.split()
+            if len(parts) >= 2 and parts[1].isdigit():
+                mem_kb = int(parts[1])
+            break
+    low_ram = 0 < mem_kb <= 4600000
+    compositor_profile = "perf" if (is_vm or low_cpu or low_ram) else "full"
 
     # Desktop vs Laptop logika:
     # - Asztali gép ház (3..7, 15 stb.) vagy tipikus VM (ha nincs laptop chassis): desktop
@@ -63,6 +74,8 @@ def detect():
         "has_wifi": len(wifis) > 0,
         "has_bluetooth": len(bts) > 0,
         "chassis_type": chassis or "unknown",
+        "is_vm": is_vm,
+        "compositor_profile": compositor_profile,
     }
 
 
@@ -70,6 +83,8 @@ if __name__ == "__main__":
     info = detect()
     if "--json" in sys.argv:
         print(json.dumps(info))
+    elif "--compositor" in sys.argv:
+        print(info["compositor_profile"])
     elif "--type" in sys.argv:
         print(info["form_factor"])
     else:

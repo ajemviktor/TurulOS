@@ -1,5 +1,5 @@
 [Configuration]
-FontName=Monospace 10
+FontName=JetBrains Mono 10
 MiscAlwaysShowTabs=FALSE
 MiscBell=FALSE
 MiscBordersDefault=TRUE
@@ -18,7 +18,7 @@ MiscTabPosition=GTK_POS_TOP
 MiscHighlightUrls=TRUE
 MiscMiddleClickOpensUri=FALSE
 ScrollingBar=TERMINAL_SCROLLBAR_NONE
-ScrollingLines=5000
+ScrollingLines=3000
 BackgroundMode=TERMINAL_BACKGROUND_TRANSPARENT
 BackgroundDarkness=0.88
 ColorForeground=#e2e8f0

@@ -1,0 +1,9 @@
+path-exclude=/usr/share/locale/*
+path-include=/usr/share/locale/hu*
+path-include=/usr/share/locale/en*
+path-include=/usr/share/locale/locale.alias
+path-exclude=/usr/share/doc/*
+path-include=/usr/share/doc/*/copyright
+path-exclude=/usr/share/man/*
+path-include=/usr/share/man/man[1-8]/*
+path-include=/usr/share/man/hu/*

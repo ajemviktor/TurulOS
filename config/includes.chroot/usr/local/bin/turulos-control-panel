@@ -18,122 +18,172 @@ STATE_DIR = os.path.expanduser("~/.cache/turulos")
 NIGHT_STATE = os.path.join(STATE_DIR, "nightlight")
 PWR_MODE_STATE = os.path.join(STATE_DIR, "powermode")
 
-PANEL_CSS = b"""
-window.fedora-ctrl {
+def load_palette():
+    mode = run_out(["/usr/local/bin/turulos-theme", "status"]) or "dark"
+    mode = "light" if mode == "light" else "dark"
+    path = "/usr/share/turulos/ui-palette.json"
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return mode, data[mode]
+    except Exception:
+        return "dark", {
+            "bg_rgba": [0.051, 0.067, 0.114, 0.96],
+            "surface_soft": "rgba(255, 255, 255, 0.07)",
+            "surface_hover": "rgba(255, 255, 255, 0.14)",
+            "border": "rgba(255, 255, 255, 0.12)",
+            "border_rgba": [1.0, 1.0, 1.0, 0.12],
+            "fg": "#f1f5f9",
+            "fg_strong": "#f8fafc",
+            "muted": "#94a3b8",
+            "accent": "#38bdf8",
+            "accent_bg": "#0284c7",
+            "accent_fg": "#f8fafc",
+            "trough": "rgba(255, 255, 255, 0.16)",
+        }
+
+
+def build_panel_css(p):
+    return f"""
+window.fedora-ctrl {{
   background: transparent;
-  color: #f3f4f6;
+  color: {p['fg']};
   font-family: Inter, Sans;
-}
-.ctrl-circle {
+}}
+.ctrl-circle {{
   background-image: none;
-  background-color: rgba(255, 255, 255, 0.08);
+  background-color: {p['surface_soft']};
   border: none;
   box-shadow: none;
   border-radius: 999px;
-  color: #f3f4f6;
+  color: {p['fg']};
   min-width: 34px;
   min-height: 34px;
   padding: 0;
-}
-.ctrl-circle:hover {
-  background-color: rgba(255, 255, 255, 0.16);
-}
-.ctrl-hw-badge {
-  background-color: rgba(255, 255, 255, 0.08);
+}}
+.ctrl-circle:hover {{
+  background-color: {p['surface_hover']};
+}}
+.ctrl-hw-badge {{
+  background-color: {p['surface_soft']};
   border-radius: 999px;
-  color: #cbd5e1;
+  color: {p['fg']};
   font-size: 11px;
   font-weight: 600;
   padding: 4px 10px;
-}
-.ctrl-power-card {
-  background-color: rgba(255, 255, 255, 0.09);
-  border-radius: 18px;
+}}
+.ctrl-power-card {{
+  background-color: {p['surface_soft']};
+  border-radius: 16px;
   padding: 12px 14px;
-}
-.ctrl-power-title {
-  color: #f9fafb;
+}}
+.ctrl-power-title {{
+  color: {p['fg_strong']};
   font-size: 14px;
   font-weight: 700;
-}
-.ctrl-power-row {
+}}
+.ctrl-power-row {{
   background-image: none;
   background-color: transparent;
   border: none;
   box-shadow: none;
   border-radius: 10px;
-  color: #e5e7eb;
+  color: {p['fg']};
   font-size: 13px;
   padding: 7px 10px;
-}
-.ctrl-power-row:hover {
-  background-color: rgba(255, 255, 255, 0.10);
-}
-.ctrl-slider trough {
-  background-color: rgba(255, 255, 255, 0.16);
+}}
+.ctrl-power-row:hover {{
+  background-color: {p['surface_hover']};
+}}
+.ctrl-slider trough {{
+  background-color: {p['trough']};
   border-radius: 999px;
   min-height: 5px;
-}
-.ctrl-slider highlight {
-  background-color: #b54572;
+}}
+.ctrl-slider highlight {{
+  background-color: {p['accent']};
   border-radius: 999px;
-}
-.ctrl-slider slider {
-  background-color: #f3f4f6;
+}}
+.ctrl-slider slider {{
+  background-color: {p['fg_strong']};
   border: none;
   border-radius: 999px;
   min-width: 15px;
   min-height: 15px;
   margin: -5px;
-}
-.ctrl-tile-box {
-  background-color: rgba(255, 255, 255, 0.08);
+}}
+.ctrl-tile-box {{
+  background-color: {p['surface_soft']};
   border-radius: 999px;
   min-height: 44px;
-}
-.ctrl-tile-box.active {
-  background-color: #9e3d66;
-}
-.ctrl-tile-main {
+}}
+.ctrl-tile-box.active {{
+  background-color: {p['accent_bg']};
+}}
+.ctrl-tile-box.active .ctrl-tile-title,
+.ctrl-tile-box.active .ctrl-tile-sub,
+.ctrl-tile-box.active .ctrl-tile-main,
+.ctrl-tile-box.active .ctrl-tile-arrow {{
+  color: {p['accent_fg']};
+}}
+.ctrl-tile-main {{
   background-image: none;
   background-color: transparent;
   border: none;
   box-shadow: none;
   border-radius: 999px 0 0 999px;
-  color: #f3f4f6;
+  color: {p['fg']};
   padding: 6px 10px 6px 14px;
-}
-.ctrl-tile-main.full {
+}}
+.ctrl-tile-main.full {{
   border-radius: 999px;
   padding: 6px 14px;
-}
-.ctrl-tile-main:hover {
-  background-color: rgba(255, 255, 255, 0.07);
-}
-.ctrl-tile-arrow {
+}}
+.ctrl-tile-main:hover {{
+  background-color: {p['surface_hover']};
+}}
+.ctrl-tile-arrow {{
   background-image: none;
   background-color: transparent;
   border: none;
-  border-left: 1px solid rgba(255, 255, 255, 0.14);
+  border-left: 1px solid {p['border']};
   box-shadow: none;
   border-radius: 0 999px 999px 0;
-  color: #e5e7eb;
+  color: {p['fg']};
   min-width: 30px;
   padding: 0 8px 0 6px;
-}
-.ctrl-tile-arrow:hover {
-  background-color: rgba(255, 255, 255, 0.10);
-}
-.ctrl-tile-title {
+}}
+.ctrl-tile-arrow:hover {{
+  background-color: {p['surface_hover']};
+}}
+.ctrl-tile-title {{
   font-size: 12px;
   font-weight: 700;
-  color: #f9fafb;
-}
-.ctrl-tile-sub {
+  color: {p['fg_strong']};
+}}
+.ctrl-tile-sub {{
   font-size: 10px;
-  color: rgba(229, 231, 235, 0.78);
-}
-"""
+  color: {p['muted']};
+}}
+.ctrl-foot-btn {{
+  background-image: none;
+  background-color: transparent;
+  border: none;
+  box-shadow: none;
+  border-radius: 8px;
+  color: {p['muted']};
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 8px;
+}}
+.ctrl-foot-btn:hover {{
+  background-color: {p['surface_soft']};
+  color: {p['fg_strong']};
+}}
+""".encode("utf-8")
+
+
+PANEL_CSS = build_panel_css(load_palette()[1])
 
 
 def run_out(cmd):
@@ -277,8 +327,9 @@ class ControlPanel(Gtk.Window):
             self.set_visual(visual)
         self.get_style_context().add_class("fedora-ctrl")
 
+        self.theme_mode, self.palette = load_palette()
         prov = Gtk.CssProvider()
-        prov.load_from_data(PANEL_CSS)
+        prov.load_from_data(build_panel_css(self.palette))
         Gtk.StyleContext.add_provider_for_screen(
             Gdk.Screen.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
         )
@@ -315,9 +366,11 @@ class ControlPanel(Gtk.Window):
 
         # Laptopon akkumulátor százalék, asztali gépen NEM jelenítjük meg az akkut
         if self.hw.get("has_battery") and self.hw.get("battery_pct") is not None:
-            bat_lbl = Gtk.Label(label=f"🔋 {self.hw['battery_pct']}%")
-            bat_lbl.get_style_context().add_class("ctrl-hw-badge")
-            hdr.pack_start(bat_lbl, False, False, 4)
+            bat_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+            bat_box.get_style_context().add_class("ctrl-hw-badge")
+            bat_box.pack_start(Gtk.Image.new_from_icon_name(pick_icon(["battery-good-symbolic", "battery-symbolic"]), Gtk.IconSize.MENU), False, False, 0)
+            bat_box.pack_start(Gtk.Label(label=f"{self.hw['battery_pct']}%"), False, False, 0)
+            hdr.pack_start(bat_box, False, False, 4)
 
         pwr_btn = Gtk.Button()
         pwr_btn.set_tooltip_text("Kikapcsolás / Alvás / Újraindítás")
@@ -457,6 +510,18 @@ class ControlPanel(Gtk.Window):
         grid.attach(self.calc_tile, 1, 3, 1, 1)
         root.pack_start(grid, False, False, 0)
 
+        foot = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4, homogeneous=True)
+        for label_txt, cmd in [
+            ("Rendszerinfó", ["/usr/local/bin/turulos-sysinfo"]),
+            ("Takarítás", ["/usr/local/bin/turulos-clean"]),
+            ("Billentyűk", ["/usr/local/bin/turulos-shortcuts"]),
+        ]:
+            fb = Gtk.Button(label=label_txt)
+            fb.get_style_context().add_class("ctrl-foot-btn")
+            fb.connect("clicked", self._launch_and_close, cmd)
+            foot.pack_start(fb, True, True, 0)
+        root.pack_start(foot, False, False, 0)
+
         self.refresh_tiles()
         self._position_corner()
 
@@ -487,10 +552,12 @@ class ControlPanel(Gtk.Window):
         cr.arc(r + 1, h - r - 1, r, math.pi / 2.0, math.pi)
         cr.arc(r + 1, r + 1, r, math.pi, 3.0 * math.pi / 2.0)
         cr.close_path()
-        cr.set_source_rgba(0.085, 0.095, 0.135, 0.96)
+        bg_r, bg_g, bg_b, bg_a = self.palette["bg_rgba"]
+        bd_r, bd_g, bd_b, bd_a = self.palette["border_rgba"]
+        cr.set_source_rgba(bg_r, bg_g, bg_b, bg_a)
         cr.fill_preserve()
         cr.set_line_width(1.1)
-        cr.set_source_rgba(1.0, 1.0, 1.0, 0.14)
+        cr.set_source_rgba(bd_r, bd_g, bd_b, bd_a)
         cr.stroke()
         return False
 
@@ -584,27 +651,32 @@ class ControlPanel(Gtk.Window):
         with open(PWR_MODE_STATE, "w", encoding="utf-8") as f:
             f.write(nxt)
         gov = "performance" if nxt == "Teljesítmény" else ("powersave" if nxt == "Takarékos" else "schedutil")
-        subprocess.Popen(["bash", "-c", f"for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do echo {gov} | sudo tee \"$g\" >/dev/null 2>&1 || true; done"], start_new_session=True)
+        subprocess.Popen(["sudo", "-n", "/usr/local/bin/turulos-power-set", gov], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         self.refresh_tiles()
 
     def toggle_night_light(self):
         os.makedirs(STATE_DIR, exist_ok=True)
-        out = run_out(["bash", "-c", "xrandr --query | awk '/ connected/{print $1; exit}'"])
+        has_sct = subprocess.run(["which", "sct"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
         if os.path.exists(NIGHT_STATE):
             os.remove(NIGHT_STATE)
-            if out:
-                subprocess.run(["xrandr", "--output", out, "--gamma", "1.0:1.0:1.0"], check=False)
+            if has_sct:
+                subprocess.run(["sct", "6500"], check=False)
+            else:
+                out = run_out(["bash", "-c", "xrandr --query | awk '/ connected/{print $1; exit}'"])
+                if out:
+                    subprocess.run(["xrandr", "--output", out, "--gamma", "1.0:1.0:1.0"], check=False)
         else:
             open(NIGHT_STATE, "w").write("1")
-            if out:
-                subprocess.run(["xrandr", "--output", out, "--gamma", "1.0:0.86:0.70"], check=False)
+            if has_sct:
+                subprocess.run(["sct", "4200"], check=False)
+            else:
+                out = run_out(["bash", "-c", "xrandr --query | awk '/ connected/{print $1; exit}'"])
+                if out:
+                    subprocess.run(["xrandr", "--output", out, "--gamma", "1.0:0.86:0.70"], check=False)
         self.refresh_tiles()
 
     def toggle_dark_style(self):
-        theme = run_out(["xfconf-query", "-c", "xsettings", "-p", "/Net/ThemeName"])
-        is_light = "Light" in theme
-        new_theme = "TurulOS-Klasszikus" if is_light else "Orchis-Light"
-        subprocess.run(["xfconf-query", "-c", "xsettings", "-p", "/Net/ThemeName", "-s", new_theme], check=False)
+        subprocess.run(["/usr/local/bin/turulos-theme", "toggle"], check=False)
         self.refresh_tiles()
 
     def toggle_dnd(self):

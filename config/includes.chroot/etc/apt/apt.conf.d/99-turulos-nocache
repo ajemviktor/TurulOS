@@ -1,0 +1,3 @@
+Acquire::Languages { "hu"; "en"; "none"; };
+APT::Install-Suggests "0";
+DPkg::Post-Invoke { "rm -f /var/cache/apt/archives/*.deb /var/cache/apt/archives/partial/*.deb || true"; };

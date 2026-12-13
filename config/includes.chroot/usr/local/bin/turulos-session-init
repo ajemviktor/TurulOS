@@ -7,10 +7,18 @@ MARKER="${HOME}/.config/.turulos-v11-init"
 if [ ! -f "${MARKER}" ]; then
   mkdir -p "${HOME}/.config/xfce4/panel"
   cp -f /etc/skel/.config/xfce4/panel/*.rc "${HOME}/.config/xfce4/panel/" 2>/dev/null || true
-  xfconf-query -c xfwm4 -p /general/use_compositing -n -t bool -s true 2>/dev/null || true
-  xfconf-query -c xfwm4 -p /general/show_frame_shadow -n -t bool -s true 2>/dev/null || true
-  xfconf-query -c xfwm4 -p /general/show_popup_shadow -n -t bool -s true 2>/dev/null || true
-  xfconf-query -c xfwm4 -p /general/show_dock_shadow -n -t bool -s false 2>/dev/null || true
+  COMP_PROFILE="$(/usr/local/bin/turulos-hw-profile --compositor 2>/dev/null || echo full)"
+  if [ "${COMP_PROFILE}" = "perf" ]; then
+    xfconf-query -c xfwm4 -p /general/use_compositing -n -t bool -s true 2>/dev/null || true
+    xfconf-query -c xfwm4 -p /general/show_frame_shadow -n -t bool -s false 2>/dev/null || true
+    xfconf-query -c xfwm4 -p /general/show_popup_shadow -n -t bool -s false 2>/dev/null || true
+    xfconf-query -c xfwm4 -p /general/show_dock_shadow -n -t bool -s false 2>/dev/null || true
+  else
+    xfconf-query -c xfwm4 -p /general/use_compositing -n -t bool -s true 2>/dev/null || true
+    xfconf-query -c xfwm4 -p /general/show_frame_shadow -n -t bool -s true 2>/dev/null || true
+    xfconf-query -c xfwm4 -p /general/show_popup_shadow -n -t bool -s true 2>/dev/null || true
+    xfconf-query -c xfwm4 -p /general/show_dock_shadow -n -t bool -s false 2>/dev/null || true
+  fi
   xfconf-query -c xfwm4 -p /general/cycle_tabwin_mode -n -t int -s 1 2>/dev/null || true
   xfconf-query -c xfwm4 -p /general/cycle_draw_frame -n -t bool -s true 2>/dev/null || true
   xfconf-query -c xfwm4 -p /general/cycle_preview -n -t bool -s true 2>/dev/null || true
@@ -28,9 +36,9 @@ if [ ! -f "${MARKER}" ]; then
 
   DESKTOP_DIR="$(xdg-user-dir DESKTOP 2>/dev/null || echo "${HOME}/Asztal")"
   mkdir -p "${DESKTOP_DIR}"
-  if [ -f /usr/share/applications/turulos-layout.desktop ]; then
-    cp -f /usr/share/applications/turulos-layout.desktop "${DESKTOP_DIR}/turulos-layout.desktop"
-    chmod +x "${DESKTOP_DIR}/turulos-layout.desktop"
+  if [ -d /run/live/medium ] && [ -f /usr/share/applications/turulos-install.desktop ]; then
+    cp -f /usr/share/applications/turulos-install.desktop "${DESKTOP_DIR}/turulos-install.desktop"
+    chmod +x "${DESKTOP_DIR}/turulos-install.desktop"
   fi
 
   for p in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep '/last-image$'); do
@@ -72,3 +80,14 @@ fi
 pkill -f "/usr/local/bin/turulos-clipd" 2>/dev/null || true
 /usr/local/bin/turulos-clipd >/dev/null 2>&1 &
 /usr/local/bin/turulos-update --check >/dev/null 2>&1 &
+/usr/local/bin/turulos-disk-check >/dev/null 2>&1 &
+if [ -f "${HOME}/.config/turulos-theme" ]; then
+  /usr/local/bin/turulos-theme "$(cat "${HOME}/.config/turulos-theme")" >/dev/null 2>&1 || true
+fi
+pkill -f "/usr/local/bin/turulos-battery-watch" 2>/dev/null || true
+/usr/local/bin/turulos-battery-watch >/dev/null 2>&1 &
+
+WELCOME_MARKER="${HOME}/.config/.turulos-welcome-shown"
+if [ ! -f "${WELCOME_MARKER}" ] && [ -x /usr/local/bin/turulos-welcome ]; then
+  /usr/local/bin/turulos-welcome >/dev/null 2>&1 &
+fi

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<actions>
+  <action>
+    <icon>utilities-terminal</icon>
+    <name>Megnyitás terminálban</name>
+    <unique-id>turulos-open-terminal</unique-id>
+    <command>xfce4-terminal --working-directory=%f</command>
+    <description>Terminál indítása az aktuális mappában</description>
+    <patterns>*</patterns>
+    <directories/>
+  </action>
+  <action>
+    <icon>dialog-information</icon>
+    <name>Mappa mérete</name>
+    <unique-id>turulos-dir-size</unique-id>
+    <command>notify-send -a "TurulOS" -i folder "Mappa mérete" "$(du -sh %f 2>/dev/null | cut -f1) — %n"</command>
+    <description>Mappa méretének gyors megjelenítése</description>
+    <patterns>*</patterns>
+    <directories/>
+  </action>
+  <action>
+    <icon>security-high</icon>
+    <name>SHA-256 ellenőrzőösszeg</name>
+    <unique-id>turulos-sha256</unique-id>
+    <command>xfce4-terminal --hold -e "sha256sum %f"</command>
+    <description>Fájl SHA-256 hash kiszámítása</description>
+    <patterns>*</patterns>
+    <other-files/>
+  </action>
+</actions>

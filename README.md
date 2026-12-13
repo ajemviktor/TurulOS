@@ -1,23 +1,27 @@
 # TurulOS
 
-Debian 13 (Trixie) alapú, pehelysúlyú (`amd64`) Live Linux disztribúció XFCE asztali környezettel, régebbi hardverekre is optimalizálva (4 GB RAM, Intel Celeron N3350 / Intel HD Graphics 500 támogatás, UEFI + Legacy BIOS).
+Debian 13 (Trixie) alapú, pehelysúlyú (`amd64`) Live és telepíthető Linux disztribúció XFCE asztali környezettel, régebbi hardverekre optimalizálva (4 GB RAM, Intel Celeron N3350 / Intel HD Graphics 500, UEFI + Legacy BIOS).
 
 ## Fő jellemzők
-- **Asztali környezet:** XFCE4 + LightDM (`Arc-Dark` téma, `Papirus-Dark` ikonok, egyedi TurulOS háttér)
-- **Elrendezés-váltó (`TurulOS Elrendezés` a Beállításkezelőben):**
-  - **Turul Dokk** (alapértelmezett): felső állapotsor + alul középre igazított dokk, bal oldali ablakgombokkal
-  - **Turul Klasszikus**: hagyományos alsó tálca bal oldali menüvel és jobb oldali ablakgombokkal
-- **Nyelv:** Magyar (`hu_HU.UTF-8`, `hu` billentyűzet)
-- **Alapértelmezett szoftverek:** Firefox ESR, Thunar, XFCE Terminal, Mousepad, LibreOffice, VLC, GIMP, NetworkManager + `non-free-firmware` (Wi-Fi / Intel driverek)
+- **Asztali környezet:** XFCE4 + egyedi `TurulOS` greeter, `Orchis` / `TurulOS-Klasszikus` / `TurulOS-Dark` témák, `Papirus` ikonok, `Turul-Win-Dark` kurzor, `Inter` + `JetBrains Mono` betűtípusok
+- **Elrendezés és megjelenés:**
+  - **Turul Klasszikus** (alapértelmezett) és **Turul Dokk** elrendezés-váltó
+  - Egygombos **Sötét / Világos mód** (`turulos-theme`), GTK3/GTK4 összhang, **Éjszakai fény** (`sct`)
+  - **TurulOS Üdvözlő** (`turulos-welcome`), **Vezérlőközpont** (`Super+A`), **Spotlight** (`Super+Space`), **Vágólap** (`Super+V`), **Emoji** (`Super+.`), **Gyorsbillentyű-puska** (`Super+F1`)
+- **Hang és multimédia:** PipeWire + WirePlumber, `canberra` rendszerhangok és OSD (`turulos-osd`)
+- **Optimalizáció és biztonság:** `zram` (`zstd`, 100% RAM), `zswap.enabled=0`, `earlyoom`, `thermald`, `tlp`, `fstrim.timer`, `journald` / `coredump` limit, `dpkg` `hu`/`en` szűrés, `ufw` tűzfal, `unattended-upgrades`, `timeshift` (`full`), Firefox ESR VA-API + `uBlock Origin`
+- **Telepítő:** Calamares (`noatime,commit=60`)
+- **Alkalmazások:** Firefox ESR, Thunar (egyedi jobbklikk műveletekkel), XFCE Terminal, Mousepad, Ristretto, Zathura, VLC, LibreOffice, GIMP, NetworkManager + `non-free-firmware`
 
 ## .iso készítése
 
 ### 1. GitHub Actions (ajánlott)
-Töltsd fel a repót GitHubra, majd az **Actions → Build TurulOS Live ISO → Run workflow** gombbal indítható a build. A kész `.iso` az Artifactok közül letölthető.
+**Actions → Build TurulOS Live ISO → Run workflow** (`profile`: `full` vagy `lite`). A kész `.iso` az Artifactok között és Release-ben érhető el.
 
 ### 2. Helyben Debian / Ubuntu Linuxon
 ```bash
 sudo apt update && sudo apt install -y live-build debootstrap xorriso isolinux syslinux-common grub-pc-bin grub-efi-amd64-bin mtools squashfs-tools dosfstools
-sudo ./build.sh
+sudo ./build.sh full
+sudo ./build.sh lite
 ```
-A kimenet: `TurulOS-trixie-amd64.iso`.
+Kimenet: `TurulOS-trixie-amd64.iso` (full) vagy `TurulOS-trixie-lite-amd64.iso` (lite).

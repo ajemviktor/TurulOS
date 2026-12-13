@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -u
+
+BAT_DIR=""
+for d in /sys/class/power_supply/BAT*; do
+  [ -d "${d}" ] && BAT_DIR="${d}" && break
+done
+[ -n "${BAT_DIR}" ] || exit 0
+
+LAST_LEVEL=100
+while true; do
+  CAP="$(cat "${BAT_DIR}/capacity" 2>/dev/null || echo 100)"
+  STATUS="$(cat "${BAT_DIR}/status" 2>/dev/null || echo Unknown)"
+  if [ "${STATUS}" = "Discharging" ]; then
+    if [ "${CAP}" -le 5 ]; then
+      notify-send -u critical -a "TurulOS" -i battery-empty-symbolic "Kritikus akkumulátor (${CAP}%)" "A rendszer alvó módba lép." >/dev/null 2>&1 || true
+      sleep 10
+      systemctl suspend >/dev/null 2>&1 || true
+    elif [ "${CAP}" -le 10 ] && [ "${LAST_LEVEL}" -gt 10 ]; then
+      notify-send -u critical -a "TurulOS" -i battery-caution-symbolic "Nagyon alacsony akkumulátor (${CAP}%)" "Csatlakoztasd a töltőt." >/dev/null 2>&1 || true
+    elif [ "${CAP}" -le 20 ] && [ "${LAST_LEVEL}" -gt 20 ]; then
+      notify-send -u normal -a "TurulOS" -i battery-low-symbolic "Alacsony akkumulátor (${CAP}%)" "Hamarosan töltés szükséges." >/dev/null 2>&1 || true
+    fi
+    LAST_LEVEL="${CAP}"
+  else
+    LAST_LEVEL=100
+  fi
+  sleep 60
+done

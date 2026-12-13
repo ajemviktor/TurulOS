@@ -56,6 +56,7 @@ ffmpegthumbnailer
 orchis-gtk-theme
 papirus-icon-theme
 fonts-inter
+fonts-jetbrains-mono
 fonts-noto
 fonts-noto-color-emoji
 plank
@@ -70,12 +71,25 @@ xdotool
 brightnessctl
 network-manager
 network-manager-gnome
-pulseaudio
+pipewire
+pipewire-pulse
+pipewire-alsa
+wireplumber
+libspa-0.2-bluetooth
+libcanberra-gtk3-module
+sound-theme-freedesktop
 pavucontrol
 bluez
 blueman
 gparted
 fastfetch
+ufw
+unattended-upgrades
+sct
+lm-sensors
+ristretto
+zathura
+timeshift
 
 # Felhasználói programok (Java-mentes könnyített LibreOffice csomaggal)
 firefox-esr
@@ -102,3 +116,7 @@ python3
 python3-gi
 gir1.2-gtk-3.0
 librsvg2-bin
+
+# Grafikus telepítő (Calamares)
+calamares
+calamares-settings-debian

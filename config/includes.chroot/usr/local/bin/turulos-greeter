@@ -282,6 +282,20 @@ class TurulGreeter(Gtk.Window):
         self.kb_btn.connect("clicked", self.on_kb_cycle)
         top_box.pack_start(self.kb_btn, False, False, 0)
 
+        for bat_name in sorted(os.listdir("/sys/class/power_supply")) if os.path.isdir("/sys/class/power_supply") else []:
+            cap_path = os.path.join("/sys/class/power_supply", bat_name, "capacity")
+            if bat_name.startswith("BAT") and os.path.isfile(cap_path):
+                try:
+                    pct = open(cap_path, "r", encoding="utf-8").read().strip()
+                    bat_pill = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+                    bat_pill.get_style_context().add_class("top-pill")
+                    bat_pill.pack_start(Gtk.Image.new_from_icon_name("battery-good-symbolic", Gtk.IconSize.MENU), False, False, 0)
+                    bat_pill.pack_start(Gtk.Label(label=f"{pct}%"), False, False, 0)
+                    top_box.pack_start(bat_pill, False, False, 0)
+                    break
+                except Exception:
+                    pass
+
         self.sess_btn = Gtk.Button(label=self.sessions[self.session_idx][1])
         self.sess_btn.get_style_context().add_class("top-pill")
         self.sess_btn.connect("clicked", self.on_session_cycle)

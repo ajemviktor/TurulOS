@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+{
+  echo "=== TurulOS Rendszerjelentés ==="
+  grep -E '^(PRETTY_NAME|VERSION)=' /etc/os-release 2>/dev/null || true
+  echo "Kernel: $(uname -r)"
+  echo "Arch: $(uname -m)"
+  echo "CPU: $(awk -F: '/model name/{sub(/^ /,"",$2); print $2; exit}' /proc/cpuinfo)"
+  echo "RAM: $(free -h | awk '/Mem:/{print $2 " (szabad: " $7 ")"}')"
+  echo "Lemez (/): $(df -h / | awk 'NR==2{print $2 " (szabad: " $4 ")"}')"
+  echo "GPU:"
+  lspci 2>/dev/null | grep -iE 'vga|3d|display' || true
+  echo "Hálózat:"
+  lspci 2>/dev/null | grep -iE 'network|ethernet|wireless' || true
+  echo "Commit: $(cat /etc/turulos/commit-sha 2>/dev/null || echo unknown)"
+}

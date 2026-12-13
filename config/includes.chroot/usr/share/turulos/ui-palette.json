@@ -1,0 +1,36 @@
+{
+  "dark": {
+    "bg": "#0d111d",
+    "bg_rgba": [0.051, 0.067, 0.114, 0.96],
+    "surface": "#131929",
+    "surface_soft": "rgba(255, 255, 255, 0.07)",
+    "surface_hover": "rgba(255, 255, 255, 0.14)",
+    "border": "rgba(255, 255, 255, 0.12)",
+    "border_rgba": [1.0, 1.0, 1.0, 0.12],
+    "fg": "#f1f5f9",
+    "fg_strong": "#f8fafc",
+    "muted": "#94a3b8",
+    "accent": "#38bdf8",
+    "accent_bg": "#0284c7",
+    "accent_hover": "#0369a1",
+    "accent_fg": "#f8fafc",
+    "trough": "rgba(255, 255, 255, 0.16)"
+  },
+  "light": {
+    "bg": "#f1f5f9",
+    "bg_rgba": [0.945, 0.961, 0.976, 0.96],
+    "surface": "#ffffff",
+    "surface_soft": "rgba(15, 23, 42, 0.06)",
+    "surface_hover": "rgba(15, 23, 42, 0.12)",
+    "border": "rgba(15, 23, 42, 0.14)",
+    "border_rgba": [0.059, 0.090, 0.165, 0.14],
+    "fg": "#0f172a",
+    "fg_strong": "#020617",
+    "muted": "#475569",
+    "accent": "#0284c7",
+    "accent_bg": "#0284c7",
+    "accent_hover": "#0369a1",
+    "accent_fg": "#ffffff",
+    "trough": "rgba(15, 23, 42, 0.16)"
+  }
+}

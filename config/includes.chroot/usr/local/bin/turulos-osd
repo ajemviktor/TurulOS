@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+KIND="${1:-}"
+STEP="${2:-5}"
+
+play_sound() {
+  local id="$1"
+  if command -v canberra-gtk-play >/dev/null 2>&1; then
+    canberra-gtk-play -i "${id}" >/dev/null 2>&1 &
+  fi
+}
+
+notify_bar() {
+  local icon="$1"
+  local title="$2"
+  local val="$3"
+  local tag="$4"
+  if command -v notify-send >/dev/null 2>&1; then
+    notify-send -a "TurulOS" -i "${icon}" \
+      -h "string:x-canonical-private-synchronous:${tag}" \
+      -h "int:value:${val}" \
+      -t 1400 "${title}" "${val}%" >/dev/null 2>&1 || true
+  fi
+}
+
+case "${KIND}" in
+  vol-up)
+    pactl set-sink-mute @DEFAULT_SINK@ 0 >/dev/null 2>&1 || true
+    pactl set-sink-volume @DEFAULT_SINK@ "+${STEP}%" >/dev/null 2>&1 || true
+    VOL="$(pactl get-sink-volume @DEFAULT_SINK@ | awk 'match($0, /[0-9]+%/){print substr($0, RSTART, RLENGTH-1); exit}')"
+    notify_bar "audio-volume-high-symbolic" "Hangerő" "${VOL:-0}" "turulos-vol"
+    play_sound "audio-volume-change"
+    ;;
+  vol-down)
+    pactl set-sink-volume @DEFAULT_SINK@ "-${STEP}%" >/dev/null 2>&1 || true
+    VOL="$(pactl get-sink-volume @DEFAULT_SINK@ | awk 'match($0, /[0-9]+%/){print substr($0, RSTART, RLENGTH-1); exit}')"
+    notify_bar "audio-volume-medium-symbolic" "Hangerő" "${VOL:-0}" "turulos-vol"
+    play_sound "audio-volume-change"
+    ;;
+  vol-mute)
+    pactl set-sink-mute @DEFAULT_SINK@ toggle >/dev/null 2>&1 || true
+    MUTED="$(pactl get-sink-mute @DEFAULT_SINK@ | awk '{print $2}')"
+    if [ "${MUTED}" = "yes" ]; then
+      notify_bar "audio-volume-muted-symbolic" "Némítva" "0" "turulos-vol"
+    else
+      VOL="$(pactl get-sink-volume @DEFAULT_SINK@ | awk 'match($0, /[0-9]+%/){print substr($0, RSTART, RLENGTH-1); exit}')"
+      notify_bar "audio-volume-high-symbolic" "Hangerő" "${VOL:-0}" "turulos-vol"
+      play_sound "audio-volume-change"
+    fi
+    ;;
+  bri-up)
+    brightnessctl set "+${STEP}%" >/dev/null 2>&1 || true
+    CUR="$(brightnessctl get 2>/dev/null || echo 0)"
+    MAX="$(brightnessctl max 2>/dev/null || echo 100)"
+    PCT="$(( CUR * 100 / (MAX > 0 ? MAX : 1) ))"
+    notify_bar "display-brightness-symbolic" "Fényerő" "${PCT}" "turulos-bri"
+    ;;
+  bri-down)
+    brightnessctl set "${STEP}%-" >/dev/null 2>&1 || true
+    CUR="$(brightnessctl get 2>/dev/null || echo 0)"
+    MAX="$(brightnessctl max 2>/dev/null || echo 100)"
+    PCT="$(( CUR * 100 / (MAX > 0 ? MAX : 1) ))"
+    notify_bar "display-brightness-symbolic" "Fényerő" "${PCT}" "turulos-bri"
+    ;;
+  *)
+    echo "Használat: turulos-osd [vol-up|vol-down|vol-mute|bri-up|bri-down] [lépés]" >&2
+    exit 1
+    ;;
+esac

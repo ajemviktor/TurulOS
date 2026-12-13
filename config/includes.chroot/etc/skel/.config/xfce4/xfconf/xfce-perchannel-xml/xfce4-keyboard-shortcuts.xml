@@ -14,10 +14,13 @@
       <property name="&lt;Super&gt;period" type="string" value="/usr/local/bin/turulos-emoji"/>
       <property name="&lt;Super&gt;a" type="string" value="/usr/local/bin/turulos-control-panel"/>
       <property name="XF86Calculator" type="string" value="mate-calc"/>
-      <property name="XF86AudioRaiseVolume" type="string" value="pactl set-sink-volume @DEFAULT_SINK@ +5%"/>
-      <property name="XF86AudioLowerVolume" type="string" value="pactl set-sink-volume @DEFAULT_SINK@ -5%"/>
-      <property name="XF86AudioMute" type="string" value="pactl set-sink-mute @DEFAULT_SINK@ toggle"/>
+      <property name="XF86AudioRaiseVolume" type="string" value="/usr/local/bin/turulos-osd vol-up"/>
+      <property name="XF86AudioLowerVolume" type="string" value="/usr/local/bin/turulos-osd vol-down"/>
+      <property name="XF86AudioMute" type="string" value="/usr/local/bin/turulos-osd vol-mute"/>
+      <property name="XF86MonBrightnessUp" type="string" value="/usr/local/bin/turulos-osd bri-up"/>
+      <property name="XF86MonBrightnessDown" type="string" value="/usr/local/bin/turulos-osd bri-down"/>
       <property name="&lt;Super&gt;l" type="string" value="xflock4"/>
+      <property name="&lt;Super&gt;F1" type="string" value="/usr/local/bin/turulos-shortcuts"/>
       <property name="&lt;Alt&gt;F2" type="string" value="xfce4-appfinder --collapsed"/>
       <property name="&lt;Super&gt;space" type="string" value="/usr/local/bin/turulos-spotlight"/>
     </property>
@@ -35,10 +38,13 @@
       <property name="&lt;Super&gt;period" type="string" value="/usr/local/bin/turulos-emoji"/>
       <property name="&lt;Super&gt;a" type="string" value="/usr/local/bin/turulos-control-panel"/>
       <property name="XF86Calculator" type="string" value="mate-calc"/>
-      <property name="XF86AudioRaiseVolume" type="string" value="pactl set-sink-volume @DEFAULT_SINK@ +5%"/>
-      <property name="XF86AudioLowerVolume" type="string" value="pactl set-sink-volume @DEFAULT_SINK@ -5%"/>
-      <property name="XF86AudioMute" type="string" value="pactl set-sink-mute @DEFAULT_SINK@ toggle"/>
+      <property name="XF86AudioRaiseVolume" type="string" value="/usr/local/bin/turulos-osd vol-up"/>
+      <property name="XF86AudioLowerVolume" type="string" value="/usr/local/bin/turulos-osd vol-down"/>
+      <property name="XF86AudioMute" type="string" value="/usr/local/bin/turulos-osd vol-mute"/>
+      <property name="XF86MonBrightnessUp" type="string" value="/usr/local/bin/turulos-osd bri-up"/>
+      <property name="XF86MonBrightnessDown" type="string" value="/usr/local/bin/turulos-osd bri-down"/>
       <property name="&lt;Super&gt;l" type="string" value="xflock4"/>
+      <property name="&lt;Super&gt;F1" type="string" value="/usr/local/bin/turulos-shortcuts"/>
       <property name="&lt;Alt&gt;F2" type="string" value="xfce4-appfinder --collapsed"/>
       <property name="&lt;Super&gt;space" type="string" value="/usr/local/bin/turulos-spotlight"/>
     </property>

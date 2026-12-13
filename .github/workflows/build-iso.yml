@@ -2,6 +2,15 @@ name: Build TurulOS Live ISO
 
 on:
   workflow_dispatch:
+    inputs:
+      profile:
+        description: "Build profil (full vagy lite)"
+        required: false
+        default: "full"
+        type: choice
+        options:
+          - full
+          - lite
   push:
     branches:
       - main
@@ -29,8 +38,11 @@ jobs:
             config/includes.chroot/usr/local/bin/turulos-control-panel \
             config/includes.chroot/usr/local/bin/turulos-clipd \
             config/includes.chroot/usr/local/bin/turulos-clipboard \
-            config/includes.chroot/usr/local/bin/turulos-emoji
-          bash -n config/includes.chroot/usr/local/bin/turulos-update config/includes.chroot/usr/local/bin/turulos-session-init config/includes.chroot/usr/local/bin/turulos-control-label config/hooks/live/*.hook.*
+            config/includes.chroot/usr/local/bin/turulos-emoji \
+            config/includes.chroot/usr/local/bin/turulos-welcome \
+            config/includes.chroot/usr/local/bin/turulos-shortcuts \
+            config/includes.chroot/usr/local/bin/turulos-sysinfo
+          bash -n config/includes.chroot/usr/local/bin/turulos-update config/includes.chroot/usr/local/bin/turulos-session-init config/includes.chroot/usr/local/bin/turulos-control-label config/includes.chroot/usr/local/bin/turulos-theme config/includes.chroot/usr/local/bin/turulos-osd config/includes.chroot/usr/local/bin/turulos-power-set config/includes.chroot/usr/local/bin/turulos-clean config/includes.chroot/usr/local/bin/turulos-disk-check config/includes.chroot/usr/local/bin/turulos-battery-watch config/includes.chroot/usr/local/bin/turulos-hw-report config/hooks/live/*.hook.*
           mkdir -p "${{ github.workspace }}/config/includes.chroot/etc/turulos"
           printf '%s\n' "${{ github.sha }}" > "${{ github.workspace }}/config/includes.chroot/etc/turulos/commit-sha"
 
@@ -49,13 +61,13 @@ jobs:
               mtools \
               squashfs-tools \
               dosfstools && \
-            bash build.sh
+            bash build.sh ${{ github.event.inputs.profile || 'full' }}
           "
 
       - name: Upload ISO artifact
         uses: actions/upload-artifact@v4
         with:
-          name: TurulOS-trixie-amd64-iso
+          name: TurulOS-trixie-${{ github.event.inputs.profile || 'full' }}-amd64-iso
           path: TurulOS-*.iso
           retention-days: 14
 

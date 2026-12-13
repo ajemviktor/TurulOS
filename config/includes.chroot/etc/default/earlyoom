@@ -1,0 +1,1 @@
+EARLYOOM_ARGS="-r 60 -m 5 -s 10 --avoid '(^|/)(init|systemd|Xorg|lightdm|xfwm4|xfce4-panel|turulos-dockbar|sshd)$' --prefer '(^|/)(firefox-esr|Web Content|Isolated Web Co|chromium|soffice.bin)$'"

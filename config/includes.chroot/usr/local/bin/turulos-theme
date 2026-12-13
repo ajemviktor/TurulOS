@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+STATE_FILE="${HOME}/.config/turulos-theme"
+LAYOUT_FILE="${HOME}/.config/turulos-layout"
+
+current_mode() {
+  if [ -f "${STATE_FILE}" ]; then
+    cat "${STATE_FILE}"
+  else
+    local t
+    t="$(xfconf-query -c xsettings -p /Net/ThemeName 2>/dev/null || echo "TurulOS-Klasszikus")"
+    if [[ "${t}" == *Light* ]]; then
+      echo "light"
+    else
+      echo "dark"
+    fi
+  fi
+}
+
+apply_gtk_settings() {
+  local dir="$1"
+  local theme="$2"
+  local icon="$3"
+  local prefer_dark="$4"
+  mkdir -p "${dir}"
+  cat << EOF > "${dir}/settings.ini"
+[Settings]
+gtk-theme-name=${theme}
+gtk-icon-theme-name=${icon}
+gtk-cursor-theme-name=Turul-Win-Dark
+gtk-cursor-theme-size=32
+gtk-font-name=Inter 9
+gtk-application-prefer-dark-theme=${prefer_dark}
+gtk-enable-event-sounds=1
+gtk-enable-input-feedback-sounds=0
+gtk-sound-theme-name=freedesktop
+EOF
+}
+
+apply_mode() {
+  local mode="$1"
+  local layout="klasszikus"
+  [ -f "${LAYOUT_FILE}" ] && layout="$(cat "${LAYOUT_FILE}")"
+
+  local theme icon xfwm_theme wall color_scheme prefer_dark
+  if [ "${mode}" = "light" ]; then
+    theme="Orchis-Light"
+    icon="Papirus-Light"
+    xfwm_theme="Orchis-Light"
+    wall="/usr/share/backgrounds/turulos/turulos-silk-light.png"
+    color_scheme="prefer-light"
+    prefer_dark="0"
+  else
+    mode="dark"
+    if [ "${layout}" = "dokk" ]; then
+      theme="TurulOS-Dark"
+      xfwm_theme="TurulOS-Dark"
+    else
+      theme="TurulOS-Klasszikus"
+      xfwm_theme="TurulOS-Klasszikus"
+    fi
+    icon="Papirus-Dark"
+    wall="/usr/share/backgrounds/turulos/turulos-obsidian.png"
+    color_scheme="prefer-dark"
+    prefer_dark="1"
+  fi
+
+  mkdir -p "${HOME}/.config"
+  printf '%s\n' "${mode}" > "${STATE_FILE}"
+
+  xfconf-query -c xsettings -p /Net/ThemeName -n -t string -s "${theme}" 2>/dev/null || true
+  xfconf-query -c xsettings -p /Net/IconThemeName -n -t string -s "${icon}" 2>/dev/null || true
+  xfconf-query -c xfwm4 -p /general/theme -n -t string -s "${xfwm_theme}" 2>/dev/null || true
+
+  if [ -f "${wall}" ]; then
+    for p in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep '/last-image$'); do
+      xfconf-query -c xfce4-desktop -p "$p" -s "${wall}" 2>/dev/null || true
+    done
+  fi
+
+  apply_gtk_settings "${HOME}/.config/gtk-3.0" "${theme}" "${icon}" "${prefer_dark}"
+  apply_gtk_settings "${HOME}/.config/gtk-4.0" "${theme}" "${icon}" "${prefer_dark}"
+
+  if command -v gsettings >/dev/null 2>&1; then
+    gsettings set org.gnome.desktop.interface color-scheme "${color_scheme}" 2>/dev/null || true
+    gsettings set org.gnome.desktop.interface gtk-theme "${theme}" 2>/dev/null || true
+    gsettings set org.gnome.desktop.interface icon-theme "${icon}" 2>/dev/null || true
+  fi
+}
+
+cmd="${1:-status}"
+case "${cmd}" in
+  status)
+    current_mode
+    ;;
+  dark|light)
+    apply_mode "${cmd}"
+    ;;
+  toggle)
+    if [ "$(current_mode)" = "light" ]; then
+      apply_mode "dark"
+    else
+      apply_mode "light"
+    fi
+    ;;
+  *)
+    echo "Használat: turulos-theme [status|dark|light|toggle]" >&2
+    exit 1
+    ;;
+esac

@@ -1,0 +1,1 @@
+%sudo ALL=(root) NOPASSWD: /usr/local/bin/turulos-power-set, /usr/local/bin/turulos-update

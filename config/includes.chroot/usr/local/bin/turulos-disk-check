@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+FREE_MB="$(df -Pm / 2>/dev/null | awk 'NR==2{print $4}')"
+if [ -n "${FREE_MB}" ] && [ "${FREE_MB}" -lt 2048 ]; then
+  if command -v notify-send >/dev/null 2>&1; then
+    notify-send -u critical -a "TurulOS" -i drive-harddisk-symbolic \
+      "Kevés szabad tárhely" \
+      "Kevesebb mint 2 GB maradt (${FREE_MB} MB). Futtasd a TurulOS Takarítást." >/dev/null 2>&1 || true
+  fi
+fi

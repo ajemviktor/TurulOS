@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+rm -rf "${HOME}/.cache/thumbnails/"* 2>/dev/null || true
+rm -rf "${HOME}/.local/share/Trash/files/"* "${HOME}/.local/share/Trash/info/"* 2>/dev/null || true
+rm -rf "${HOME}/.cache/mozilla/firefox/"*/cache2/* 2>/dev/null || true
+find "${HOME}/.cache" -type f -atime +30 -delete 2>/dev/null || true
+
+if [ "$(id -u)" -eq 0 ]; then
+  apt-get clean >/dev/null 2>&1 || true
+  journalctl --vacuum-size=40M >/dev/null 2>&1 || true
+fi
+
+if command -v notify-send >/dev/null 2>&1; then
+  notify-send -a "TurulOS" -i user-trash-symbolic "TurulOS Takarítás" "Gyorsítótár és kuka kiürítve." >/dev/null 2>&1 || true
+else
+  echo "Gyorsítótár és kuka kiürítve."
+fi
